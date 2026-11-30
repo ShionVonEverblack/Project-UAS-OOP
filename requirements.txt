@@ -1,0 +1,2 @@
+# Library inti untuk fitur penilai esai TF-IDF + Cosine Similarity
+scikit-learn>=1.5.0

@@ -1,4 +1,4 @@
-"""Package utilitas dan custom exception BagBugBag."""
+"""Package utilitas, custom exception, dan file handling BagBugBag."""
 
 from .exceptions import (
     BagBugBagError,
@@ -11,6 +11,14 @@ from .exceptions import (
     SoalTidakValidError,
 )
 
+from .file_handler import (
+    catat_log_aktivitas,
+    ekspor_deck_json,
+    ekspor_ringkasan_json,
+    ekspor_riwayat_csv,
+    impor_deck_json,
+)
+
 __all__ = [
     "BagBugBagError",
     "DatabaseError",
@@ -20,4 +28,9 @@ __all__ = [
     "KartuTidakDitemukanError",
     "RubrikTidakValidError",
     "SoalTidakValidError",
+    "catat_log_aktivitas",
+    "ekspor_deck_json",
+    "ekspor_ringkasan_json",
+    "ekspor_riwayat_csv",
+    "impor_deck_json",
 ]
