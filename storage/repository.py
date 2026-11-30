@@ -1,5 +1,3 @@
-"""Lapisan persistensi database SQLite untuk Deck, Card, dan ReviewLog."""
-
 from __future__ import annotations
 
 import json
@@ -14,8 +12,6 @@ from utils.exceptions import DatabaseError
 
 
 class Repository:
-    """Mengelola penyimpanan dan pembacaan data BagBugBag pada database SQLite."""
-
     def __init__(self, db_path: str | Path = "data/bagbugbag.db") -> None:
         self.__db_path = Path(db_path)
         if self.__db_path.parent and str(self.__db_path.parent) != ".":
@@ -28,7 +24,6 @@ class Repository:
 
     @contextmanager
     def _koneksi(self) -> Iterator[sqlite3.Connection]:
-        """Membuka koneksi SQLite, mengaktifkan foreign keys, commit/rollback, dan menutup koneksi."""
         conn: sqlite3.Connection | None = None
         try:
             conn = sqlite3.connect(self.__db_path)
@@ -55,7 +50,6 @@ class Repository:
             raise DatabaseError("inisialisasi_skema", str(err)) from err
 
     def simpan_deck(self, deck: Deck) -> None:
-        """Menyimpan atau memperbarui Deck beserta seluruh Card di dalamnya."""
         if not isinstance(deck, Deck):
             raise TypeError("Parameter deck harus bertipe Deck.")
 
@@ -80,7 +74,6 @@ class Repository:
             raise DatabaseError("simpan_deck", str(err)) from err
 
     def simpan_kartu(self, deck_id: str, kartu: Card) -> None:
-        """Menyimpan atau memperbarui satu objek Card pada Deck tertentu."""
         if not isinstance(kartu, Card):
             raise TypeError("Parameter kartu harus bertipe Card.")
         with self._koneksi() as conn:
@@ -124,7 +117,6 @@ class Repository:
         )
 
     def muat_deck(self, deck_id: str) -> Deck | None:
-        """Memuat satu Deck lengkap dengan seluruh Card-nya berdasarkan deck_id."""
         with self._koneksi() as conn:
             row_deck = conn.execute(
                 "SELECT deck_id, nama, deskripsi FROM decks WHERE deck_id = ?",
@@ -154,7 +146,6 @@ class Repository:
             return deck
 
     def muat_semua_deck(self) -> list[Deck]:
-        """Memuat seluruh Deck yang tersimpan di database SQLite."""
         with self._koneksi() as conn:
             rows = conn.execute(
                 "SELECT deck_id FROM decks ORDER BY rowid ASC"
@@ -168,7 +159,6 @@ class Repository:
         return hasil
 
     def hapus_deck(self, deck_id: str) -> bool:
-        """Menghapus Deck beserta seluruh Card dan ReviewLog terkait (CASCADE)."""
         with self._koneksi() as conn:
             cursor = conn.execute(
                 "DELETE FROM decks WHERE deck_id = ?", (deck_id,)
@@ -176,7 +166,6 @@ class Repository:
             return cursor.rowcount > 0
 
     def simpan_review_log(self, deck_id: str, log: ReviewLog) -> None:
-        """Menyimpan satu entri ReviewLog ke tabel review_logs."""
         if not isinstance(log, ReviewLog):
             raise TypeError("Parameter log harus bertipe ReviewLog.")
 
@@ -205,7 +194,6 @@ class Repository:
         deck_id: str | None = None,
         card_id: str | None = None,
     ) -> list[ReviewLog]:
-        """Mengambil daftar ReviewLog dengan filter opsional deck_id dan/atau card_id."""
         klausa: list[str] = []
         params: list[object] = []
 

@@ -1,5 +1,3 @@
-"""Abstract Base Class untuk seluruh strategi penilai jawaban esai singkat."""
-
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
@@ -8,15 +6,12 @@ from models.dataclasses import HasilJawaban, Rubrik
 
 
 class Grader(ABC):
-    """Kontrak dasar untuk semua strategi penilaian esai."""
-
     @abstractmethod
     def nilai(self, jawaban: str, rubrik: Rubrik) -> HasilJawaban:
-        """Nilai teks jawaban pengguna terhadap rubrik."""
+        pass
 
     @staticmethod
     def petakan_skor_ke_kualitas(skor: float) -> int:
-        """Petakan skor numerik (0-100) ke skala kualitas SM-2 (0-5)."""
         if skor >= 90.0:
             return 5
         if skor >= 75.0:

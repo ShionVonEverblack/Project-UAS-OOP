@@ -1,5 +1,3 @@
-"""Hierarki Notifier (ABC) dan ReminderService untuk pengingat jadwal belajar harian."""
-
 from __future__ import annotations
 
 import json
@@ -14,16 +12,12 @@ from utils.exceptions import BagBugBagError
 
 
 class Notifier(ABC):
-    """Abstract Base Class untuk berbagai kanal pengiriman pengingat belajar."""
-
     @abstractmethod
     def kirim(self, pesan: str) -> bool:
-        """Mengirim pesan pengingat melalui kanal tertentu."""
+        pass
 
 
 class ConsoleNotifier(Notifier):
-    """Kanal pengingat lokal (offline) yang menampilkan pesan dan menyimpan riwayatnya."""
-
     def __init__(self, cetak_ke_layar: bool = True) -> None:
         self.__cetak_ke_layar = cetak_ke_layar
         self.__riwayat_pesan: list[str] = []
@@ -43,8 +37,6 @@ class ConsoleNotifier(Notifier):
 
 
 class WhatsAppNotifier(Notifier):
-    """Kanal pengingat WhatsApp berbasis HTTP API (membaca token dari environment/.env)."""
-
     def __init__(
         self,
         nomor_tujuan: str | None = None,
@@ -91,8 +83,6 @@ class WhatsAppNotifier(Notifier):
 
 
 class ReminderService:
-    """Memeriksa kartu jatuh tempo dari Repository dan mengirim pengingat via Notifier."""
-
     def __init__(
         self,
         repository: Repository,
@@ -118,7 +108,6 @@ class ReminderService:
         return self.__jam_kirim
 
     def susun_pesan_harian(self, referensi: date | None = None) -> str:
-        """Menyusun ringkasan jumlah kartu jatuh tempo di seluruh Deck."""
         hari_ini = referensi if referensi is not None else date.today()
         daftar_deck = self.__repository.muat_semua_deck()
 
@@ -140,7 +129,6 @@ class ReminderService:
         )
 
     def kirim_pengingat(self, referensi: date | None = None) -> tuple[bool, str]:
-        """Mengirim pengingat lewat Notifier utama, dengan fallback otomatis bila gagal."""
         pesan = self.susun_pesan_harian(referensi=referensi)
         try:
             berhasil = self.__notifier.kirim(pesan)

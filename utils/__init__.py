@@ -1,5 +1,3 @@
-"""Package utilitas, custom exception, dan file handling BagBugBag."""
-
 from .exceptions import (
     BagBugBagError,
     DatabaseError,

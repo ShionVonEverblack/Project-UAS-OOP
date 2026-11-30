@@ -1,5 +1,3 @@
-"""Unit test untuk storage SQLite, file handling, AnalyticsService, dan Notifier."""
-
 from __future__ import annotations
 
 import csv
@@ -36,10 +34,8 @@ class TestStorageAndFileHandling(unittest.TestCase):
             daftar_awal = isi_data_awal_jika_kosong(repo)
             self.assertEqual(len(daftar_awal), 2)
 
-            # Memanggil ulang seed tidak boleh menggandakan deck
             self.assertEqual(len(isi_data_awal_jika_kosong(repo)), 2)
 
-            # Update 1 kartu lalu simpan ulang
             deck_pbo = repo.muat_deck("deck-pbo")
             self.assertIsNotNone(deck_pbo)
             assert deck_pbo is not None
@@ -60,7 +56,6 @@ class TestStorageAndFileHandling(unittest.TestCase):
                 ),
             )
 
-            # Buka ulang Repository baru pada file DB yang sama (uji persistensi)
             repo_ulang = Repository(db_path)
             deck_pulih = repo_ulang.muat_deck("deck-pbo")
             self.assertIsNotNone(deck_pulih)
@@ -70,7 +65,6 @@ class TestStorageAndFileHandling(unittest.TestCase):
             self.assertAlmostEqual(kartu_pulih.ease_factor, 2.6)
             self.assertEqual(len(repo_ulang.ambil_riwayat(deck_id="deck-pbo")), 1)
 
-            # Uji hapus deck CASCADE
             self.assertTrue(repo_ulang.hapus_deck("deck-pbo"))
             self.assertIsNone(repo_ulang.muat_deck("deck-pbo"))
             self.assertEqual(len(repo_ulang.ambil_riwayat(deck_id="deck-pbo")), 0)
@@ -80,20 +74,17 @@ class TestStorageAndFileHandling(unittest.TestCase):
             root = Path(tmp)
             deck_asli = buat_deck_contoh()[0]
 
-            # Round-trip JSON Deck
             path_json = ekspor_deck_json(deck_asli, root / "deck.json")
             deck_impor = impor_deck_json(path_json)
             self.assertEqual(deck_impor.nama, deck_asli.nama)
             self.assertEqual(len(deck_impor), len(deck_asli))
 
-            # CSV kosong tetap memiliki header
             path_csv_kosong = ekspor_riwayat_csv([], root / "kosong.csv")
             with open(path_csv_kosong, "r", encoding="utf-8", newline="") as file:
                 baris = list(csv.reader(file))
             self.assertEqual(len(baris), 1)
             self.assertEqual(baris[0][0], "waktu_review")
 
-            # Log mode append mempertahankan baris sebelumnya
             path_log = root / "aktivitas.log"
             catat_log_aktivitas("Baris pertama", path_log)
             catat_log_aktivitas("Baris kedua", path_log)
@@ -142,7 +133,7 @@ class TestAnalyticsAndNotifier(unittest.TestCase):
 
     def test_notifier_abc_dan_fallback_reminder(self) -> None:
         with self.assertRaises(TypeError):
-            Notifier()  # type: ignore[abstract]
+            Notifier()
 
         with TemporaryDirectory() as tmp:
             repo = Repository(Path(tmp) / "reminder.db")

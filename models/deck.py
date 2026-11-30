@@ -1,5 +1,3 @@
-"""Class Card (status SM-2 terenkapsulasi) dan Deck (komposisi kumpulan Card)."""
-
 from __future__ import annotations
 
 from collections.abc import Iterator
@@ -17,8 +15,6 @@ from utils.exceptions import (
 
 
 class Card:
-    """Membungkus satu Question bersama state penjadwalan SM-2 dan statistik salah."""
-
     DEFAULT_EASE_FACTOR: float = 2.5
 
     def __init__(
@@ -42,7 +38,7 @@ class Card:
         self.__card_id = card_id.strip() if card_id else uuid4().hex[:8]
         self.__question = question
         self.__ease_factor: float = self.DEFAULT_EASE_FACTOR
-        self.ease_factor = ease_factor  # Validasi minimal 1.3 via setter
+        self.ease_factor = ease_factor
         self.__interval: int = interval
         self.__repetitions: int = repetitions
         self.__due_date: date = due_date if due_date is not None else date.today()
@@ -59,7 +55,6 @@ class Card:
 
     @property
     def ease_factor(self) -> float:
-        """Nilai ease factor SM-2 (selalu dijaga >= 1.3)."""
         return self.__ease_factor
 
     @ease_factor.setter
@@ -93,13 +88,11 @@ class Card:
 
     @property
     def tingkat_kesalahan(self) -> float:
-        """Rasio kesalahan review kartu (0.0 sampai 1.0)."""
         if self.__total_reviews == 0:
             return 0.0
         return round(self.__total_salah / self.__total_reviews, 4)
 
     def is_jatuh_tempo(self, referensi: date | None = None) -> bool:
-        """Mengecek apakah kartu sudah waktunya diulang pada tanggal referensi."""
         hari_ini = referensi if referensi is not None else date.today()
         return self.__due_date <= hari_ini
 
@@ -112,11 +105,6 @@ class Card:
         due_date: date,
         berhasil: bool,
     ) -> None:
-        """Memperbarui state SM-2 secara atomik (validasi sebelum mutasi state).
-
-        Method ini dipanggil oleh Scheduler / StudySession (Anggota 2) setelah review.
-        """
-        # Validasi seluruh argumen lebih dulu agar state tidak rusak jika terjadi error
         if interval < 0:
             raise ValueError("Interval baru tidak boleh negatif.")
         if repetitions < 0:
@@ -126,7 +114,6 @@ class Card:
         if not isinstance(due_date, date):
             raise TypeError("due_date harus bertipe datetime.date.")
 
-        # Mutasi state hanya dijalankan bila seluruh validasi lolos
         self.__interval = interval
         self.__repetitions = repetitions
         self.__ease_factor = round(float(ease_factor), 4)
@@ -136,13 +123,6 @@ class Card:
             self.__total_salah += 1
 
     def __lt__(self, other: object) -> bool:
-        """Operator overloading untuk pengurutan prioritas sesi belajar.
-
-        Prioritas lebih tinggi (muncul lebih awal saat di-sort):
-        1. Tingkat kesalahan lebih tinggi.
-        2. Tanggal jatuh tempo (due_date) lebih awal.
-        3. Ease factor lebih rendah (materi lebih sulit).
-        """
         if not isinstance(other, Card):
             return NotImplemented
         kunci_self = (-self.tingkat_kesalahan, self.__due_date, self.__ease_factor)
@@ -163,8 +143,6 @@ class Card:
 
 
 class Deck:
-    """Wadah kumpulan Card untuk satu mata kuliah/topik (relasi Composition)."""
-
     def __init__(
         self,
         nama: str,
@@ -201,13 +179,11 @@ class Deck:
         self.__deskripsi = nilai.strip()
 
     def tambah_soal(self, question: Question, card_id: str | None = None) -> Card:
-        """Membuat Card baru di dalam Deck (Composition) dan mengembalikannya."""
         kartu = Card(question=question, card_id=card_id)
         self.tambah_kartu(kartu)
         return kartu
 
     def tambah_kartu(self, kartu: Card) -> None:
-        """Menambahkan objek Card ke dalam Deck (digunakan juga saat muat dari SQLite)."""
         if not isinstance(kartu, Card):
             raise TypeError("Objek yang ditambahkan ke Deck harus bertipe Card.")
         if kartu.card_id in self.__kartu:
@@ -215,25 +191,21 @@ class Deck:
         self.__kartu[kartu.card_id] = kartu
 
     def ambil_kartu(self, card_id: str) -> Card:
-        """Mengambil kartu berdasarkan ID menggunakan pola EAFP dan exception chaining."""
         try:
             return self.__kartu[card_id]
         except KeyError as err:
             raise KartuTidakDitemukanError(card_id) from err
 
     def hapus_kartu(self, card_id: str) -> Card:
-        """Menghapus dan mengembalikan kartu berdasarkan ID menggunakan pola EAFP."""
         try:
             return self.__kartu.pop(card_id)
         except KeyError as err:
             raise KartuTidakDitemukanError(card_id) from err
 
     def daftar_kartu(self) -> list[Card]:
-        """Mengembalikan salinan list seluruh kartu dalam deck."""
         return list(self.__kartu.values())
 
     def jatuh_tempo(self, referensi: date | None = None) -> list[Card]:
-        """Mengembalikan daftar kartu jatuh tempo terurut sesuai prioritas (Card.__lt__)."""
         if not self.__kartu:
             raise DeckKosongError(self.__nama)
         kartu_due = [

@@ -1,5 +1,3 @@
-"""Immutable data classes (DTO) untuk rubrik, hasil evaluasi, dan log review."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -15,7 +13,6 @@ MIN_EASE_FACTOR: float = 1.3
 
 
 def validasi_kualitas_sm2(kualitas: object) -> int:
-    """Memastikan skor kualitas SM-2 adalah bilangan bulat 0..5 (bukan bool)."""
     if isinstance(kualitas, bool) or not isinstance(kualitas, int):
         raise InvalidQualityScoreError(kualitas)
     if not 0 <= kualitas <= 5:
@@ -25,8 +22,6 @@ def validasi_kualitas_sm2(kualitas: object) -> int:
 
 @dataclass(frozen=True, slots=True)
 class KataKunci:
-    """Representasi satu konsep/kata kunci berbobot dalam rubrik esai."""
-
     kata: str
     bobot: float = 1.0
 
@@ -45,8 +40,6 @@ class KataKunci:
 
 @dataclass(frozen=True, slots=True)
 class Rubrik:
-    """Rubrik penilaian soal esai singkat berisi jawaban acuan dan daftar kata kunci."""
-
     jawaban_acuan: str
     kata_kunci: tuple[KataKunci, ...]
 
@@ -54,7 +47,6 @@ class Rubrik:
         if not isinstance(self.jawaban_acuan, str) or not self.jawaban_acuan.strip():
             raise RubrikTidakValidError("Jawaban acuan rubrik tidak boleh kosong.")
 
-        # Normalisasi bila pemanggil mengirim list/iterable KataKunci
         kumpulan = tuple(self.kata_kunci)
         if not kumpulan:
             raise RubrikTidakValidError("Rubrik minimal harus memiliki 1 kata kunci.")
@@ -77,11 +69,9 @@ class Rubrik:
 
     @property
     def total_bobot(self) -> float:
-        """Menghitung total bobot seluruh kata kunci."""
         return sum(item.bobot for item in self.kata_kunci)
 
     def to_dict(self) -> dict[str, object]:
-        """Serialisasi rubrik ke dictionary untuk penyimpanan JSON/SQLite."""
         return {
             "jawaban_acuan": self.jawaban_acuan,
             "kata_kunci": [
@@ -91,7 +81,6 @@ class Rubrik:
 
     @classmethod
     def from_dict(cls, data: dict[str, object]) -> Rubrik:
-        """Membentuk objek Rubrik dari dictionary."""
         raw_keywords = data.get("kata_kunci")
         if not isinstance(raw_keywords, list):
             raise RubrikTidakValidError("Format kata_kunci pada data harus berupa list.")
@@ -107,8 +96,6 @@ class Rubrik:
 
 @dataclass(frozen=True, slots=True)
 class HasilJawaban:
-    """Hasil evaluasi jawaban pengguna dari soal objektif maupun penilai esai."""
-
     benar: bool
     skor: float
     kualitas_saran: int
@@ -129,8 +116,6 @@ class HasilJawaban:
 
 @dataclass(frozen=True, slots=True)
 class ReviewLog:
-    """Catatan historis satu kali sesi review kartu untuk analitik dan SQLite."""
-
     card_id: str
     kualitas: int
     skor: float

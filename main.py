@@ -1,5 +1,3 @@
-"""Entry point CLI interaktif aplikasi BagBugBag (Checkpoint 1 - Core OOP)."""
-
 from __future__ import annotations
 
 from datetime import date
@@ -177,7 +175,7 @@ def tampilkan_statistik(analytics: AnalyticsService, repo: Repository) -> None:
     print(f"Rata-rata Skor       : {rekap['rata_rata_skor_global']}")
 
     print("\nRincian per Deck:")
-    for item in rekap["rincian_deck"]:  # type: ignore[union-attr]
+    for item in rekap["rincian_deck"]:
         print(
             f"  - {item['nama']}: {item['jumlah_kartu']} kartu, "
             f"{item['jatuh_tempo']} due, akurasi {item['akurasi']}%"

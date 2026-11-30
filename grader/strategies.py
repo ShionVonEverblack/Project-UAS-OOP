@@ -1,5 +1,3 @@
-"""Implementasi konkret strategi penilai esai: Keyword, TF-IDF, dan Combined."""
-
 from __future__ import annotations
 
 import math
@@ -21,15 +19,12 @@ except ImportError:
 
 
 def _validasi_jawaban_esai(jawaban: str) -> str:
-    """Pastikan jawaban esai berupa string non-kosong."""
     if not isinstance(jawaban, str) or not jawaban.strip():
         raise SoalTidakValidError("Jawaban esai tidak boleh kosong.")
     return jawaban.strip()
 
 
 class KeywordGrader(Grader):
-    """Nilai esai berdasarkan kecocokan kata kunci berbobot pada rubrik."""
-
     def __init__(self, ambang_lulus: float = 60.0) -> None:
         if not 0.0 <= ambang_lulus <= 100.0:
             raise ValueError("ambang_lulus harus berada di rentang 0-100.")
@@ -74,12 +69,6 @@ class KeywordGrader(Grader):
 
 
 class TfidfGrader(Grader):
-    """Nilai kemiripan teks jawaban dengan acuan memakai TF-IDF + cosine similarity.
-
-    Menggunakan scikit-learn bila tersedia, dengan implementasi TF-IDF Python
-    sebagai fallback.
-    """
-
     _POLA_TOKEN = re.compile(r"[a-z0-9]+")
 
     def __init__(
@@ -101,11 +90,9 @@ class TfidfGrader(Grader):
 
     @property
     def mode_mesin(self) -> str:
-        """Tunjukkan mesin evaluasi yang digunakan."""
         return "scikit-learn" if self.__gunakan_sklearn else "fallback-manual"
 
     def hitung_kemiripan(self, jawaban: str, acuan: str) -> float:
-        """Hitung cosine similarity dalam rentang 0.0 hingga 1.0."""
         dokumen = [jawaban, acuan, *self.__korpus_dek]
         if self.__gunakan_sklearn:
             return self._kemiripan_sklearn(dokumen)
@@ -125,7 +112,6 @@ class TfidfGrader(Grader):
 
     @classmethod
     def _kemiripan_manual(cls, dokumen: list[str]) -> float:
-        """Implementasi TF-IDF + cosine similarity murni Python (smooth IDF)."""
         tokenized = [cls._POLA_TOKEN.findall(teks.lower()) for teks in dokumen]
         if not tokenized[0] or not tokenized[1]:
             return 0.0
@@ -174,8 +160,6 @@ class TfidfGrader(Grader):
 
 
 class CombinedGrader(Grader):
-    """Gabungkan skor kata kunci rubrik dan kemiripan teks TF-IDF."""
-
     def __init__(
         self,
         bobot_kata_kunci: float = 0.6,

@@ -1,5 +1,3 @@
-"""Modul file handling untuk impor/ekspor Deck (JSON), laporan riwayat (CSV), dan log."""
-
 from __future__ import annotations
 
 import csv
@@ -23,7 +21,6 @@ def _pastikan_folder_induk(path: str | Path) -> Path:
 
 
 def ekspor_deck_json(deck: Deck, path: str | Path) -> Path:
-    """Mengekspor satu Deck beserta seluruh Card-nya ke satu dokumen JSON."""
     from models import Deck
 
     if not isinstance(deck, Deck):
@@ -55,7 +52,6 @@ def ekspor_deck_json(deck: Deck, path: str | Path) -> Path:
 
 
 def impor_deck_json(path: str | Path) -> Deck:
-    """Membaca file JSON bank soal dan membangun kembali objek Deck beserta Card-nya."""
     from models import Card, Deck, Question
 
     sumber = Path(path)
@@ -104,7 +100,6 @@ def impor_deck_json(path: str | Path) -> Deck:
 
 
 def ekspor_riwayat_csv(riwayat: Sequence[ReviewLog], path: str | Path) -> Path:
-    """Mengekspor daftar ReviewLog ke file CSV."""
     tujuan = _pastikan_folder_induk(path)
     header = [
         "waktu_review",
@@ -135,7 +130,6 @@ def ekspor_riwayat_csv(riwayat: Sequence[ReviewLog], path: str | Path) -> Path:
 
 
 def ekspor_ringkasan_json(ringkasan: Mapping[str, object], path: str | Path) -> Path:
-    """Menyimpan dictionary ringkasan analitik ke file JSON."""
     tujuan = _pastikan_folder_induk(path)
 
     with open(tujuan, "w", encoding="utf-8") as file:
@@ -145,7 +139,6 @@ def ekspor_ringkasan_json(ringkasan: Mapping[str, object], path: str | Path) -> 
 
 
 def catat_log_aktivitas(pesan: str, path: str | Path = "data/aktivitas.log") -> Path:
-    """Menambahkan satu baris catatan aktivitas ber-timestamp ke file log."""
     tujuan = _pastikan_folder_induk(path)
     waktu = datetime.now().isoformat(timespec="seconds")
 

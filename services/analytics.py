@@ -1,5 +1,3 @@
-"""Layanan analitik progres belajar dan ekspor laporan dari Repository SQLite."""
-
 from __future__ import annotations
 
 from datetime import date
@@ -14,15 +12,12 @@ from utils.file_handler import (
 
 
 class AnalyticsService:
-    """Menghitung metrik retensi, akurasi, kartu tersulit, dan mengekspor laporan."""
-
     def __init__(self, repository: Repository) -> None:
         if not isinstance(repository, Repository):
             raise TypeError("AnalyticsService membutuhkan objek Repository.")
         self.__repository = repository
 
     def akurasi_deck(self, deck_id: str) -> float:
-        """Menghitung persentase review berhasil (kualitas >= 3) pada satu Deck."""
         riwayat = self.__repository.ambil_riwayat(deck_id=deck_id)
         if not riwayat:
             return 0.0
@@ -30,14 +25,12 @@ class AnalyticsService:
         return round((berhasil / len(riwayat)) * 100.0, 2)
 
     def rata_rata_skor(self, deck_id: str | None = None) -> float:
-        """Menghitung rata-rata skor (0-100) dari seluruh riwayat atau per Deck."""
         riwayat = self.__repository.ambil_riwayat(deck_id=deck_id)
         if not riwayat:
             return 0.0
         return round(sum(item.skor for item in riwayat) / len(riwayat), 2)
 
     def kartu_tersulit(self, deck_id: str, batas: int = 5) -> list[Card]:
-        """Mengembalikan daftar kartu dengan tingkat kesalahan tertinggi dan EF terendah."""
         if batas < 1:
             return []
         deck = self.__repository.muat_deck(deck_id)
@@ -50,7 +43,6 @@ class AnalyticsService:
         return terurut[:batas]
 
     def ringkasan_performa(self, referensi: date | None = None) -> dict[str, object]:
-        """Menyusun rekap menyeluruh lintas Deck untuk dashboard dan ekspor JSON."""
         hari_ini = referensi if referensi is not None else date.today()
         daftar_deck = self.__repository.muat_semua_deck()
         semua_riwayat = self.__repository.ambil_riwayat()
@@ -100,7 +92,6 @@ class AnalyticsService:
         format_ekspor: str = "csv",
         deck_id: str | None = None,
     ) -> Path:
-        """Mengekspor riwayat ke CSV atau ringkasan performa ke JSON."""
         fmt = format_ekspor.strip().lower()
         if fmt == "csv":
             riwayat = self.__repository.ambil_riwayat(deck_id=deck_id)

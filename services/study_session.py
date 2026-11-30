@@ -1,5 +1,3 @@
-"""Layanan orkestrasi sesi latihan harian (integrasi Deck, Grader, dan Scheduler)."""
-
 from __future__ import annotations
 
 from datetime import date
@@ -12,8 +10,6 @@ from utils.exceptions import BagBugBagError
 
 
 class StudySession:
-    """Kelola satu sesi latihan prioritas untuk sebuah Deck."""
-
     def __init__(
         self,
         deck: Deck,
@@ -59,11 +55,9 @@ class StudySession:
 
     @property
     def riwayat_log(self) -> list[ReviewLog]:
-        """Kembalikan salinan riwayat ReviewLog selama sesi berjalan."""
         return list(self.__riwayat_log)
 
     def mulai(self) -> list[Card]:
-        """Muat antrean kartu jatuh tempo terurut sesuai prioritas dari Deck."""
         self.__antrean = self.__deck.jatuh_tempo(referensi=self.__referensi)
         self.__riwayat_log = []
         self.__hasil_sesi = []
@@ -71,7 +65,6 @@ class StudySession:
         return list(self.__antrean)
 
     def kartu_berikutnya(self) -> Card | None:
-        """Lihat kartu teratas pada antrean tanpa mengeluarkannya."""
         return self.__antrean[0] if self.__antrean else None
 
     def jawab(
@@ -79,7 +72,6 @@ class StudySession:
         jawaban: str,
         kualitas_override: int | None = None,
     ) -> tuple[HasilJawaban, ReviewLog]:
-        """Evaluasi jawaban kartu saat ini dan perbarui jadwalnya."""
         if not self.__aktif:
             raise BagBugBagError(
                 "Sesi belajar belum dimulai. Panggil mulai() terlebih dahulu."
@@ -112,7 +104,6 @@ class StudySession:
         return hasil, log
 
     def selesai(self) -> dict[str, object]:
-        """Tutup sesi dan kembalikan ringkasan performa latihan."""
         self.__aktif = False
         total_dijawab = len(self.__hasil_sesi)
         total_benar = sum(1 for hasil in self.__hasil_sesi if hasil.benar)

@@ -1,5 +1,3 @@
-"""Unit test untuk strategi grader."""
-
 from __future__ import annotations
 
 import unittest
@@ -25,7 +23,7 @@ class TestGraderStrategies(unittest.TestCase):
 
     def test_abstract_grader_tidak_bisa_diinstansiasi(self) -> None:
         with self.assertRaises(TypeError):
-            Grader()  # type: ignore[abstract]
+            Grader()
 
     def test_keyword_grader_penuh_parsial_dan_kosong(self) -> None:
         grader = KeywordGrader()

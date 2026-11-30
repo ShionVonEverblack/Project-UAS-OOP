@@ -1,5 +1,3 @@
-"""Unit test untuk package scheduler dan integrasi StudySession."""
-
 from __future__ import annotations
 
 import unittest
@@ -33,7 +31,7 @@ class TestSchedulers(unittest.TestCase):
 
     def test_abstract_scheduler_tidak_bisa_diinstansiasi(self) -> None:
         with self.assertRaises(TypeError):
-            Scheduler()  # type: ignore[abstract]
+            Scheduler()
 
     def test_sm2_progresi_interval_dan_reset_saat_gagal(self) -> None:
         kartu = Card(self.soal, card_id="sm2-1", due_date=self.hari_ini)

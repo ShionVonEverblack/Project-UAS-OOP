@@ -1,5 +1,3 @@
-"""Hierarki class Question (ABC) beserta tiga tipe soal konkret."""
-
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
@@ -12,16 +10,11 @@ from utils.exceptions import RubrikTidakValidError, SoalTidakValidError
 
 
 class GraderProtocol(Protocol):
-    """Kontrak antarmuka bagi strategi Grader (diimplementasikan Anggota 2)."""
-
     def nilai(self, jawaban: str, rubrik: Rubrik) -> HasilJawaban:
-        """Menilai jawaban esai singkat terhadap rubrik."""
         ...
 
 
 class Question(ABC):
-    """Abstract Base Class untuk seluruh jenis soal dalam BagBugBag."""
-
     def __init__(
         self,
         teks: str,
@@ -38,26 +31,22 @@ class Question(ABC):
         self.__teks = teks.strip()
         self.__topik = topik.strip()
         self.__tingkat_kesulitan = 1
-        self.tingkat_kesulitan = tingkat_kesulitan  # Validasi via setter
+        self.tingkat_kesulitan = tingkat_kesulitan
 
     @property
     def id_soal(self) -> str:
-        """Mengembalikan ID unik soal."""
         return self.__id_soal
 
     @property
     def teks(self) -> str:
-        """Mengembalikan isi teks pertanyaan."""
         return self.__teks
 
     @property
     def topik(self) -> str:
-        """Mengembalikan topik/materi kuliah soal."""
         return self.__topik
 
     @property
     def tingkat_kesulitan(self) -> int:
-        """Mengembalikan tingkat kesulitan soal (skala 1-5)."""
         return self.__tingkat_kesulitan
 
     @tingkat_kesulitan.setter
@@ -72,19 +61,18 @@ class Question(ABC):
         jawaban: str,
         grader: GraderProtocol | None = None,
     ) -> HasilJawaban:
-        """Memeriksa jawaban pengguna dan mengembalikan HasilJawaban."""
+        pass
 
     @abstractmethod
     def tipe(self) -> str:
-        """Mengembalikan penanda string tipe soal."""
+        pass
 
     @abstractmethod
     def to_dict(self) -> dict[str, object]:
-        """Mengubah objek soal menjadi dictionary untuk penyimpanan SQLite/JSON."""
+        pass
 
     @classmethod
     def from_dict(cls, data: Mapping[str, object]) -> Question:
-        """Factory classmethod untuk membangun kembali subclass Question dari dict."""
         tipe_soal = str(data.get("tipe", "")).lower()
         umum = {
             "teks": str(data.get("teks", "")),
@@ -128,8 +116,6 @@ class Question(ABC):
 
 
 class MultipleChoice(Question):
-    """Soal Pilihan Ganda dengan opsi berlabel (mis. A, B, C, D)."""
-
     def __init__(
         self,
         teks: str,
@@ -163,12 +149,10 @@ class MultipleChoice(Question):
 
     @property
     def opsi(self) -> dict[str, str]:
-        """Mengembalikan salinan dictionary opsi agar internal state aman."""
         return dict(self.__opsi)
 
     @property
     def kunci_jawaban(self) -> str:
-        """Mengembalikan label kunci jawaban benar (read-only)."""
         return self.__kunci_jawaban
 
     def tipe(self) -> str:
@@ -179,7 +163,7 @@ class MultipleChoice(Question):
         jawaban: str,
         grader: GraderProtocol | None = None,
     ) -> HasilJawaban:
-        del grader  # Tidak dibutuhkan untuk soal pilihan ganda
+        del grader
         if not isinstance(jawaban, str) or not jawaban.strip():
             raise SoalTidakValidError("Jawaban Pilihan Ganda tidak boleh kosong.")
 
@@ -220,8 +204,6 @@ class MultipleChoice(Question):
 
 
 class TrueFalse(Question):
-    """Soal Benar/Salah."""
-
     _TOKEN_BENAR: frozenset[str] = frozenset({"true", "benar", "t", "b", "ya", "1"})
     _TOKEN_SALAH: frozenset[str] = frozenset({"false", "salah", "f", "s", "tidak", "0"})
 
@@ -240,7 +222,6 @@ class TrueFalse(Question):
 
     @property
     def kunci_jawaban(self) -> bool:
-        """Mengembalikan nilai kebenaran soal (read-only)."""
         return self.__kunci_jawaban
 
     def tipe(self) -> str:
@@ -295,8 +276,6 @@ class TrueFalse(Question):
 
 
 class ShortEssay(Question):
-    """Soal Esai Singkat yang memiliki Rubrik (Composition) dan mendukung Grader polimorfik."""
-
     def __init__(
         self,
         teks: str,
@@ -312,7 +291,6 @@ class ShortEssay(Question):
 
     @property
     def rubrik(self) -> Rubrik:
-        """Mengembalikan Rubrik penilaian soal (immutable)."""
         return self.__rubrik
 
     def tipe(self) -> str:
@@ -326,11 +304,9 @@ class ShortEssay(Question):
         if not isinstance(jawaban, str) or not jawaban.strip():
             raise SoalTidakValidError("Jawaban esai tidak boleh kosong.")
 
-        # Delegasi polimorfik ke strategi Grader (Anggota 2) bila disediakan
         if grader is not None:
             return grader.nilai(jawaban, self.__rubrik)
 
-        # Fallback mandiri berbasis pencocokan kata kunci rubrik (tanpa dependensi eksternal)
         teks_norm = jawaban.lower()
         tercakup: list[str] = []
         hilang: list[str] = []
@@ -361,7 +337,6 @@ class ShortEssay(Question):
 
     @staticmethod
     def _petakan_skor_ke_kualitas(skor: float) -> int:
-        """Memetakan skor 0-100 ke skala kualitas SM-2 (0-5)."""
         if skor >= 90.0:
             return 5
         if skor >= 75.0:

@@ -1,5 +1,3 @@
-"""Skrip demonstrasi otomatis end-to-end seluruh fitur inti BagBugBag (Checkpoint 1)."""
-
 from __future__ import annotations
 
 from datetime import date
@@ -32,7 +30,6 @@ def jalankan_demo() -> None:
         deck_pbo = daftar_deck[0]
         print(f"1. Database SQLite siap. Memuat {deck_pbo}")
 
-        # Bangun korpus teks acuan agar bobot IDF pada TfidfGrader bermakna
         korpus = [
             k.question.rubrik.jawaban_acuan
             for k in deck_pbo
@@ -52,7 +49,6 @@ def jalankan_demo() -> None:
         antrean = sesi.mulai()
         print(f"2. Sesi belajar dimulai ({len(antrean)} kartu jatuh tempo).\n")
 
-        # Simulasi jawaban untuk semua kartu (termasuk 1 uji error & 1 esai parsial)
         for idx in range(len(antrean)):
             kartu = sesi.kartu_berikutnya()
             if kartu is None:
@@ -62,7 +58,7 @@ def jalankan_demo() -> None:
 
             if soal.tipe() == "multiple_choice":
                 try:
-                    sesi.jawab("Z")  # Uji custom exception input tidak valid
+                    sesi.jawab("Z")
                 except SoalTidakValidError as err:
                     print(f"   [Uji Error Handling] Tertangkap: {err}")
                 hasil, log = sesi.jawab("B")
@@ -92,7 +88,6 @@ def jalankan_demo() -> None:
             f"| Rata-rata skor: {rekap_sesi['rata_rata_skor']}"
         )
 
-        # Analitik & File Handling (CSV, JSON, dan Log)
         analytics = AnalyticsService(repo)
         path_csv = analytics.ekspor_laporan(root / "riwayat.csv", format_ekspor="csv")
         path_json = analytics.ekspor_laporan(root / "ringkasan.json", format_ekspor="json")
@@ -103,7 +98,6 @@ def jalankan_demo() -> None:
         print(f"4. File handling sukses: {path_csv.name}, {path_json.name}, {path_log.name}")
         print(f"   Verifikasi impor JSON Deck: {deck_pulih}")
 
-        # Uji polimorfisme Notifier (WhatsApp belum diset -> fallback ke ConsoleNotifier)
         reminder = ReminderService(
             repository=repo,
             notifier=WhatsAppNotifier(),

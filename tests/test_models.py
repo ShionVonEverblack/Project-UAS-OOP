@@ -1,5 +1,3 @@
-"""Unit test untuk package models dan utils.exceptions (Tugas Anggota 1)."""
-
 from __future__ import annotations
 
 import dataclasses
@@ -29,8 +27,6 @@ from utils.exceptions import (
 
 
 class DummyGrader:
-    """Mock grader sederhana untuk menguji injeksi polimorfik ShortEssay."""
-
     def nilai(self, jawaban: str, rubrik: Rubrik) -> HasilJawaban:
         return HasilJawaban(
             benar=True,
@@ -49,7 +45,7 @@ class TestDataClasses(unittest.TestCase):
         self.assertEqual(kk.bobot, 0.5)
 
         with self.assertRaises(dataclasses.FrozenInstanceError):
-            kk.bobot = 2.0  # type: ignore[misc]
+            kk.bobot = 2.0
 
         with self.assertRaises(RubrikTidakValidError):
             KataKunci("   ", 1.0)
@@ -73,13 +69,13 @@ class TestDataClasses(unittest.TestCase):
         with self.assertRaises(InvalidQualityScoreError):
             ReviewLog("c1", 6, 90.0, 6, 2.5)
         with self.assertRaises(InvalidQualityScoreError):
-            ReviewLog("c1", True, 90.0, 6, 2.5)  # type: ignore[arg-type]
+            ReviewLog("c1", True, 90.0, 6, 2.5)
 
 
 class TestQuestionHierarchy(unittest.TestCase):
     def test_abstract_question_tidak_bisa_diinstansiasi(self) -> None:
         with self.assertRaises(TypeError):
-            Question("Tidak boleh langsung dibuat")  # type: ignore[abstract]
+            Question("Tidak boleh langsung dibuat")
 
     def test_multiple_choice_benar_salah_dan_invalid(self) -> None:
         soal = MultipleChoice(
@@ -125,13 +121,11 @@ class TestQuestionHierarchy(unittest.TestCase):
             topik="Polymorphism",
         )
 
-        # Tanpa grader eksternal (fallback bawaan)
         hasil_parsial = soal.periksa("Polimorfisme artinya method sama di banyak kelas.")
         self.assertAlmostEqual(hasil_parsial.skor, 50.0)
         self.assertFalse(hasil_parsial.benar)
         self.assertIn("berperilaku berbeda", hasil_parsial.konsep_hilang)
 
-        # Dengan grader polimorfik (kontrak Anggota 2)
         hasil_custom = soal.periksa("Jawaban uji", grader=DummyGrader())
         self.assertTrue(hasil_custom.benar)
         self.assertEqual(hasil_custom.skor, 88.5)
@@ -159,16 +153,13 @@ class TestCardAndDeck(unittest.TestCase):
         kartu = Card(self.soal_a, card_id="k1")
         self.assertEqual(kartu.ease_factor, 2.5)
 
-        # Atribut __ease_factor tidak dapat diakses langsung
         with self.assertRaises(AttributeError):
-            _ = kartu.__ease_factor  # type: ignore[attr-defined]
+            _ = kartu.__ease_factor
 
-        # Menolak nilai < 1.3 tanpa mengubah state sebelumnya
         with self.assertRaises(EaseFactorTidakValidError):
             kartu.ease_factor = 1.29
         self.assertEqual(kartu.ease_factor, 2.5)
 
-        # Pembaruan jadwal gagal -> total_reviews tidak bertambah
         with self.assertRaises(EaseFactorTidakValidError):
             kartu.terapkan_jadwal(
                 interval=6,
@@ -196,17 +187,14 @@ class TestCardAndDeck(unittest.TestCase):
             interval=1, repetitions=0, ease_factor=2.1, due_date=hari_ini, berhasil=False
         )
 
-        # Uji dunder methods (__len__, __contains__, __iter__)
         self.assertEqual(len(deck), 2)
         self.assertIn("sulit", deck)
         self.assertIn(k_mudah, deck)
         self.assertEqual(len(list(deck)), 2)
 
-        # Uji pengurutan prioritas lewat Card.__lt__ (tingkat salah tertinggi duluan)
         antrean = deck.jatuh_tempo(referensi=hari_ini)
         self.assertEqual([k.card_id for k in antrean], ["sulit", "mudah"])
 
-        # Uji EAFP & exception chaining (__cause__ == KeyError)
         with self.assertRaises(KartuTidakDitemukanError) as ctx:
             deck.ambil_kartu("tidak-ada")
         self.assertIsInstance(ctx.exception.__cause__, KeyError)

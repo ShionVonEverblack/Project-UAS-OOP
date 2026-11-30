@@ -1,5 +1,3 @@
-"""Implementasi konkret Scheduler: SuperMemo SM-2 dan Cram Mode."""
-
 from __future__ import annotations
 
 import math
@@ -11,14 +9,11 @@ from scheduler.base import Scheduler
 
 
 class SM2Scheduler(Scheduler):
-    """Implementasi algoritma spaced repetition SuperMemo SM-2."""
-
     def hitung_parameter_sm2(
         self,
         card: Card,
         kualitas: int,
     ) -> tuple[int, int, float]:
-        """Hitung interval, jumlah pengulangan, dan EF baru tanpa mutasi objek."""
         q = validasi_kualitas_sm2(kualitas)
         if q < 3:
             return 1, 0, card.ease_factor
@@ -59,8 +54,6 @@ class SM2Scheduler(Scheduler):
 
 
 class CramScheduler(SM2Scheduler):
-    """Strategi pemampatan jadwal belajar menjelang tanggal ujian."""
-
     def __init__(self, tanggal_ujian: date, target_tinjauan: int = 3) -> None:
         if not isinstance(tanggal_ujian, date):
             raise TypeError("tanggal_ujian harus bertipe datetime.date.")

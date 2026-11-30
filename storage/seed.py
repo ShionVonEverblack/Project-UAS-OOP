@@ -1,5 +1,3 @@
-"""Data contoh (seed) bank soal kuliah untuk inisialisasi awal database lokal."""
-
 from __future__ import annotations
 
 from models import Deck, KataKunci, MultipleChoice, Rubrik, ShortEssay, TrueFalse
@@ -7,7 +5,6 @@ from storage.repository import Repository
 
 
 def buat_deck_contoh() -> list[Deck]:
-    """Menghasilkan dua Deck berisi soal Pilihan Ganda, Benar/Salah, dan Esai Singkat."""
     deck_pbo = Deck(
         nama="Pemrograman Berorientasi Objek",
         deskripsi="Materi inti OOP Python: 4 pilar, dataclass, relasi kelas, dan exception.",
@@ -143,7 +140,6 @@ def buat_deck_contoh() -> list[Deck]:
 
 
 def isi_data_awal_jika_kosong(repository: Repository) -> list[Deck]:
-    """Mengisi database dengan data contoh hanya jika belum ada Deck tersimpan."""
     existing = repository.muat_semua_deck()
     if existing:
         return existing
