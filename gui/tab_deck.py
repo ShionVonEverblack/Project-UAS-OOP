@@ -18,8 +18,6 @@ from utils.exceptions import BagBugBagError
 
 
 class TabDeck(ttk.Frame):
-    """Tab manajemen Deck, bank soal 3 tipe, rubrik esai, serta impor/ekspor JSON."""
-
     def __init__(
         self,
         parent: tk.Misc,
@@ -40,7 +38,7 @@ class TabDeck(ttk.Frame):
         self.columnconfigure(1, weight=2)
         self.rowconfigure(0, weight=1)
 
-        # === PANEL KIRI: DAFTAR DECK ===
+        # panel kiri: daftar deck
         frame_kiri = ttk.LabelFrame(self, text="Daftar Deck Materi", padding=8)
         frame_kiri.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
         frame_kiri.columnconfigure(0, weight=1)
@@ -84,14 +82,14 @@ class TabDeck(ttk.Frame):
             row=1, column=1, sticky="ew", padx=(4, 0)
         )
 
-        # === PANEL KANAN: KARTU & FORM TAMBAH SOAL ===
+        # panel kanan: daftar kartu & form soal
         frame_kanan = ttk.Frame(self)
         frame_kanan.grid(row=0, column=1, sticky="nsew")
         frame_kanan.columnconfigure(0, weight=1)
         frame_kanan.rowconfigure(0, weight=1)
         frame_kanan.rowconfigure(1, weight=1)
 
-        # Bagian Atas: Daftar Kartu
+        # daftar kartu di deck terpilih
         box_kartu = ttk.LabelFrame(frame_kanan, text="Daftar Kartu dalam Deck", padding=8)
         box_kartu.grid(row=0, column=0, sticky="nsew", pady=(0, 8))
         box_kartu.columnconfigure(0, weight=1)
@@ -130,7 +128,7 @@ class TabDeck(ttk.Frame):
             bar_kartu, text="Hapus Kartu Terpilih", command=self._hapus_kartu
         ).pack(side="right")
 
-        # Bagian Bawah: Form Tambah Soal Baru
+        # form tambah soal baru
         box_form = ttk.LabelFrame(
             frame_kanan, text="Tambah Soal Baru ke Deck Terpilih", padding=8
         )
@@ -167,7 +165,7 @@ class TabDeck(ttk.Frame):
             frame_sulit, from_=1, to=5, textvariable=self.__var_kesulitan, width=5
         ).pack(side="right")
 
-        # Container isian dinamis sesuai tipe soal
+        # input khusus sesuai tipe soal
         self.__frame_spesifik = ttk.Frame(box_form)
         self.__frame_spesifik.grid(row=2, column=0, columnspan=4, sticky="ew", pady=(6, 6))
         self.__frame_spesifik.columnconfigure(1, weight=1)
@@ -180,7 +178,6 @@ class TabDeck(ttk.Frame):
         self._render_form_spesifik()
 
     def _render_form_spesifik(self, _event: tk.Event | None = None) -> None:
-        """Menyesuaikan input form secara dinamis saat tipe soal diganti."""
         for widget in self.__frame_spesifik.winfo_children():
             widget.destroy()
 
@@ -246,7 +243,6 @@ class TabDeck(ttk.Frame):
             ).grid(row=2, column=1, columnspan=3, sticky="w")
 
     def refresh(self) -> None:
-        """Memuat ulang daftar Deck dan Kartu dari SQLite."""
         id_sebelumnya = self.__deck_aktif.deck_id if self.__deck_aktif else None
         self.__daftar_deck = self.__repo.muat_semua_deck()
 
@@ -432,6 +428,7 @@ class TabDeck(ttk.Frame):
 
     @staticmethod
     def _parse_kata_kunci(teks_mentah: str) -> tuple[KataKunci, ...]:
+        # pecah format "kata:bobot" yang dipisah koma
         hasil: list[KataKunci] = []
         for potongan in teks_mentah.split(","):
             segmen = potongan.strip()

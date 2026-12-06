@@ -73,6 +73,7 @@ class Question(ABC):
 
     @classmethod
     def from_dict(cls, data: Mapping[str, object]) -> Question:
+        # bangun ulang objek soal sesuai tipe dari dict/JSON
         tipe_soal = str(data.get("tipe", "")).lower()
         umum = {
             "teks": str(data.get("teks", "")),
@@ -304,6 +305,7 @@ class ShortEssay(Question):
         if not isinstance(jawaban, str) or not jawaban.strip():
             raise SoalTidakValidError("Jawaban esai tidak boleh kosong.")
 
+        # pakai grader eksternal kalau ada, selain itu cocokkan kata kunci langsung
         if grader is not None:
             return grader.nilai(jawaban, self.__rubrik)
 

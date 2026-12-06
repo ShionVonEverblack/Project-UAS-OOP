@@ -9,6 +9,7 @@ from grader.base import Grader
 from models.dataclasses import HasilJawaban, Rubrik
 from utils.exceptions import RubrikTidakValidError, SoalTidakValidError
 
+# pakai scikit-learn kalau tersedia, selain itu hitung manual
 try:
     from sklearn.feature_extraction.text import TfidfVectorizer
     from sklearn.metrics.pairwise import cosine_similarity
@@ -121,6 +122,7 @@ class TfidfGrader(Grader):
         for tokens in tokenized:
             df.update(set(tokens))
 
+        # hitung bobot TF-IDF dan cosine similarity secara manual
         def bangun_vektor(tokens: list[str]) -> dict[str, float]:
             tf = Counter(tokens)
             return {
@@ -177,6 +179,7 @@ class CombinedGrader(Grader):
         if not 0.0 <= ambang_lulus <= 100.0:
             raise ValueError("ambang_lulus harus berada di rentang 0-100.")
 
+        # normalisasi bobot agar totalnya 1.0
         self.__bobot_kata_kunci = float(bobot_kata_kunci) / total
         self.__bobot_tfidf = float(bobot_tfidf) / total
         self.__keyword_grader = keyword_grader or KeywordGrader(ambang_lulus)

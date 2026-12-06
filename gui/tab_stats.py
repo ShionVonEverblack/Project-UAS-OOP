@@ -1,5 +1,3 @@
-"""Tab GUI Statistik, Kartu Tersulit, Ekspor & Pengingat (Tugas Ibnu — Muhammad Ibnu Reza)."""
-
 from __future__ import annotations
 
 import tkinter as tk
@@ -17,8 +15,6 @@ from utils.exceptions import BagBugBagError
 
 
 class TabStats(ttk.Frame):
-    """Tab dashboard performa belajar, ekspor CSV/JSON, dan cek pengingat harian."""
-
     def __init__(self, parent: tk.Misc, repository: Repository) -> None:
         super().__init__(parent, padding=12)
         self.__repo = repository
@@ -38,7 +34,7 @@ class TabStats(ttk.Frame):
         self.columnconfigure(1, weight=1)
         self.rowconfigure(1, weight=1)
 
-        # === 1. RINGKASAN KPI GLOBAL ===
+        # ringkasan angka global
         box_kpi = ttk.LabelFrame(self, text="Ringkasan Performa Global", padding=10)
         box_kpi.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 10))
 
@@ -60,7 +56,7 @@ class TabStats(ttk.Frame):
             ttk.Label(kartu_kpi, textvariable=var, font=("Segoe UI", 14, "bold")).pack()
             self.__kpi_vars[key] = var
 
-        # === 2. TABEL RINCIAN PER DECK (KIRI) ===
+        # tabel performa per deck
         box_deck = ttk.LabelFrame(
             self,
             text="Performa per Deck (Klik baris untuk lihat kartu tersulit)",
@@ -88,7 +84,7 @@ class TabStats(ttk.Frame):
         self.__tree_deck.grid(row=0, column=0, sticky="nsew")
         self.__tree_deck.bind("<<TreeviewSelect>>", self._saat_pilih_deck)
 
-        # === 3. TABEL KARTU TERSULIT (KANAN) ===
+        # tabel 5 kartu tersulit
         box_sulit = ttk.LabelFrame(
             self, text="Top 5 Kartu Tersulit pada Deck Terpilih", padding=8
         )
@@ -112,7 +108,7 @@ class TabStats(ttk.Frame):
             self.__tree_sulit.column(col, width=lebar, anchor=rata)
         self.__tree_sulit.grid(row=0, column=0, sticky="nsew")
 
-        # === 4. BAR AKSI EKSPOR & PENGINGAT ===
+        # tombol ekspor dan pengingat
         box_aksi = ttk.Frame(self)
         box_aksi.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(10, 0))
 
@@ -130,7 +126,6 @@ class TabStats(ttk.Frame):
         ).pack(side="right")
 
     def refresh(self) -> None:
-        """Memuat ulang KPI global, tabel performa deck, dan daftar kartu tersulit."""
         rekap = self.__analytics.ringkasan_performa()
         self.__kpi_vars["total_deck"].set(str(rekap["total_deck"]))
         self.__kpi_vars["total_kartu"].set(str(rekap["total_kartu"]))

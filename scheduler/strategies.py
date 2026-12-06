@@ -15,6 +15,7 @@ class SM2Scheduler(Scheduler):
         kualitas: int,
     ) -> tuple[int, int, float]:
         q = validasi_kualitas_sm2(kualitas)
+        # nilai < 3 dianggap lupa, reset ke interval 1 hari
         if q < 3:
             return 1, 0, card.ease_factor
 
@@ -26,6 +27,7 @@ class SM2Scheduler(Scheduler):
             interval_baru = math.ceil(card.interval * card.ease_factor)
 
         repetitions_baru = card.repetitions + 1
+        # rumus update ease factor SM-2, batas bawah 1.3
         delta_ef = 0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)
         ef_baru = max(MIN_EASE_FACTOR, round(card.ease_factor + delta_ef, 4))
         return interval_baru, repetitions_baru, ef_baru
@@ -86,6 +88,7 @@ class CramScheduler(SM2Scheduler):
         q = validasi_kualitas_sm2(kualitas)
         interval_sm2, repetitions_baru, ef_baru = self.hitung_parameter_sm2(card, q)
         sisa_hari = (self.__tanggal_ujian - hari_ini).days
+        # pangkas interval supaya kartu tetap sempat diulang sebelum ujian
         if q < 3 or sisa_hari <= 1:
             interval_cram = 1
         else:

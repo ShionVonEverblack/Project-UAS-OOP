@@ -134,6 +134,7 @@ class ReminderService:
             berhasil = self.__notifier.kirim(pesan)
             return berhasil, self.__notifier.__class__.__name__
         except BagBugBagError:
+            # pakai fallback (mis. console) kalau pengirim utama gagal
             if self.__fallback_notifier is not None:
                 berhasil = self.__fallback_notifier.kirim(pesan)
                 return berhasil, f"{self.__fallback_notifier.__class__.__name__} (fallback)"

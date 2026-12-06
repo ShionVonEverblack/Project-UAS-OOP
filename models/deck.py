@@ -114,6 +114,7 @@ class Card:
         if not isinstance(due_date, date):
             raise TypeError("due_date harus bertipe datetime.date.")
 
+        # update state setelah semua validasi lolos
         self.__interval = interval
         self.__repetitions = repetitions
         self.__ease_factor = round(float(ease_factor), 4)
@@ -125,6 +126,7 @@ class Card:
     def __lt__(self, other: object) -> bool:
         if not isinstance(other, Card):
             return NotImplemented
+        # urutkan: paling sering salah -> due lebih awal -> EF terendah
         kunci_self = (-self.tingkat_kesalahan, self.__due_date, self.__ease_factor)
         kunci_other = (-other.tingkat_kesalahan, other.__due_date, other.__ease_factor)
         return kunci_self < kunci_other

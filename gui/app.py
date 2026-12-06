@@ -1,5 +1,3 @@
-"""Jendela utama aplikasi desktop Tkinter BagBugBag (Tugas Ibnu — Muhammad Ibnu Reza)."""
-
 from __future__ import annotations
 
 import tkinter as tk
@@ -13,8 +11,6 @@ from storage import Repository, isi_data_awal_jika_kosong
 
 
 class BagBugBagApp(tk.Tk):
-    """Main Window aplikasi desktop BagBugBag yang menyatukan seluruh tab."""
-
     def __init__(self, db_path: str = "data/bagbugbag.db") -> None:
         super().__init__()
         self.title("BagBugBag — Adaptive Learning Application")
@@ -50,7 +46,7 @@ class BagBugBagApp(tk.Tk):
         self.columnconfigure(0, weight=1)
         self.rowconfigure(1, weight=1)
 
-        # Header Aplikasi
+        # header atas
         header = ttk.Frame(self, style="Header.TFrame", padding=(16, 10))
         header.grid(row=0, column=0, sticky="ew")
         ttk.Label(header, text="BagBugBag", style="HeaderTitle.TLabel").pack(side="left")
@@ -67,7 +63,7 @@ class BagBugBagApp(tk.Tk):
             style="HeaderSub.TLabel",
         ).pack(side="right")
 
-        # Notebook berisi 3 tab utama
+        # 3 tab utama
         self.__notebook = ttk.Notebook(self)
         self.__notebook.grid(row=1, column=0, sticky="nsew", padx=8, pady=8)
 
@@ -84,7 +80,7 @@ class BagBugBagApp(tk.Tk):
         self.__notebook.add(self.__tab_stats, text="Statistik & Pengingat")
         self.__notebook.bind("<<NotebookTabChanged>>", self._saat_ganti_tab)
 
-        # Status Bar Bawah
+        # status bar bawah
         self.__var_status = tk.StringVar(
             value=f"Database SQLite aktif: {self.__repo.db_path}"
         )
@@ -97,7 +93,6 @@ class BagBugBagApp(tk.Tk):
         ).grid(row=2, column=0, sticky="ew")
 
     def refresh_semua_tab(self) -> None:
-        """Menyegarkan data pada seluruh tab secara seragam saat terjadi perubahan."""
         self.__tab_deck.refresh()
         self.__tab_study.refresh()
         self.__tab_stats.refresh()
@@ -107,7 +102,6 @@ class BagBugBagApp(tk.Tk):
         )
 
     def _saat_ganti_tab(self, _event: tk.Event) -> None:
-        """Memastikan tab aktif selalu menampilkan data terbaru."""
         tab_aktif = self.__notebook.select()
         if tab_aktif == str(self.__tab_stats):
             self.__tab_stats.refresh()
@@ -118,6 +112,5 @@ class BagBugBagApp(tk.Tk):
 
 
 def jalankan_gui(db_path: str = "data/bagbugbag.db") -> None:
-    """Entry point untuk menjalankan aplikasi GUI Tkinter BagBugBag."""
     app = BagBugBagApp(db_path=db_path)
     app.mainloop()

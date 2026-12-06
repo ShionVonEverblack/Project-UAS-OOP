@@ -28,6 +28,7 @@ class Repository:
         try:
             conn = sqlite3.connect(self.__db_path)
             conn.row_factory = sqlite3.Row
+            # aktifkan foreign key biar ON DELETE CASCADE jalan
             conn.execute("PRAGMA foreign_keys = ON;")
             yield conn
             conn.commit()
@@ -86,6 +87,7 @@ class Repository:
         kartu: Card,
     ) -> None:
         question_json = json.dumps(kartu.question.to_dict(), ensure_ascii=False)
+        # insert baru atau update kalau card_id sudah ada
         conn.execute(
             """
             INSERT INTO cards (
@@ -164,10 +166,8 @@ class Repository:
                 "DELETE FROM decks WHERE deck_id = ?", (deck_id,)
             )
             return cursor.rowcount > 0
-            
-            
+
     def hapus_kartu(self, card_id: str) -> bool:
-        """Menghapus satu kartu beserta riwayat review-nya dari tabel cards."""
         with self._koneksi() as conn:
             cursor = conn.execute("DELETE FROM cards WHERE card_id = ?", (card_id,))
             return cursor.rowcount > 0

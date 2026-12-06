@@ -36,6 +36,7 @@ class AnalyticsService:
         deck = self.__repository.muat_deck(deck_id)
         if deck is None:
             return []
+        # urutkan dari rasio salah tertinggi, lalu EF terendah
         terurut = sorted(
             deck.daftar_kartu(),
             key=lambda k: (-k.tingkat_kesalahan, k.ease_factor, k.due_date),

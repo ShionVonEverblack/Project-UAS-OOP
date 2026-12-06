@@ -88,6 +88,7 @@ class StudySession:
         )
 
         self.__scheduler.jadwalkan(kartu, kualitas, referensi=self.__referensi)
+        # keluarkan kartu dari antrean setelah berhasil dijadwalkan
         self.__antrean.pop(0)
 
         log = ReviewLog(

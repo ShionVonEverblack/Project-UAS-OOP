@@ -1,5 +1,3 @@
-"""Entry point utama aplikasi BagBugBag (GUI Tkinter default, mendukung mode --cli)."""
-
 from __future__ import annotations
 
 import sys
@@ -182,7 +180,7 @@ def tampilkan_statistik(analytics: AnalyticsService, repo: Repository) -> None:
     print(f"Rata-rata Skor       : {rekap['rata_rata_skor_global']}")
 
     print("\nRincian per Deck:")
-    for item in rekap["rincian_deck"]:  # type: ignore[union-attr]
+    for item in rekap["rincian_deck"]:
         print(
             f"  - {item['nama']}: {item['jumlah_kartu']} kartu, "
             f"{item['jatuh_tempo']} due, akurasi {item['akurasi']}%"
@@ -272,6 +270,7 @@ def main() -> None:
             print("Menu tidak dikenal.")
 
 
+# default jalankan GUI, tambahkan --cli untuk mode terminal
 if __name__ == "__main__":
     if "--cli" in sys.argv:
         main()

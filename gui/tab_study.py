@@ -15,8 +15,6 @@ from utils.exceptions import BagBugBagError, DeckKosongError
 
 
 class TabStudy(ttk.Frame):
-    """Tab sesi latihan adaptif (SM-2/Cram Mode) dan penilai esai otomatis."""
-
     def __init__(
         self,
         parent: tk.Misc,
@@ -43,7 +41,7 @@ class TabStudy(ttk.Frame):
         self.columnconfigure(0, weight=1)
         self.rowconfigure(2, weight=1)
 
-        # === 1. BAR PENGATURAN SESI ===
+        # pengaturan deck, jadwal, dan penilai
         box_cfg = ttk.LabelFrame(self, text="Pengaturan Sesi Belajar", padding=8)
         box_cfg.grid(row=0, column=0, sticky="ew", pady=(0, 8))
         box_cfg.columnconfigure(1, weight=1)
@@ -101,7 +99,7 @@ class TabStudy(ttk.Frame):
         )
         self.__btn_akhiri.pack(side="left")
 
-        # === 2. PROGRES SESI ===
+        # progress bar sesi
         bar_prog = ttk.Frame(self)
         bar_prog.grid(row=1, column=0, sticky="ew", pady=(0, 8))
         bar_prog.columnconfigure(1, weight=1)
@@ -114,7 +112,7 @@ class TabStudy(ttk.Frame):
         self.__progress_bar = ttk.Progressbar(bar_prog, mode="determinate", maximum=100)
         self.__progress_bar.grid(row=0, column=1, sticky="ew")
 
-        # === 3. AREA PERTANYAAN & INPUT ===
+        # area soal dan input jawaban
         box_soal = ttk.LabelFrame(self, text="Kartu Aktif", padding=12)
         box_soal.grid(row=2, column=0, sticky="nsew", pady=(0, 8))
         box_soal.columnconfigure(0, weight=1)
@@ -150,7 +148,7 @@ class TabStudy(ttk.Frame):
         )
         self.__btn_lanjut.pack(side="left")
 
-        # === 4. PANEL UMPAN BALIK ===
+        # hasil nilai & umpan balik
         box_fb = ttk.LabelFrame(self, text="Hasil Evaluasi & Umpan Balik Konsep", padding=10)
         box_fb.grid(row=3, column=0, sticky="ew")
         box_fb.columnconfigure(0, weight=1)
@@ -180,7 +178,6 @@ class TabStudy(ttk.Frame):
             self.__entry_tgl_ujian.configure(state="disabled")
 
     def refresh(self) -> None:
-        """Memperbarui pilihan Deck pada dropdown (menjaga pilihan saat ini)."""
         pilihan_lama = self.__var_deck.get()
         self.__daftar_deck = self.__repo.muat_semua_deck()
         label_list = [
@@ -346,7 +343,7 @@ class TabStudy(ttk.Frame):
             self.__repo.simpan_kartu(self.__sesi.deck.deck_id, self.__kartu_aktif)
             self.__repo.simpan_review_log(self.__sesi.deck.deck_id, log)
         except BagBugBagError as err:
-            # Kartu tetap aktif di antrean bila input tidak valid
+            # jangan lanjut ke soal berikutnya kalau input salah
             messagebox.showwarning("Jawaban Tidak Valid", str(err))
             return
 

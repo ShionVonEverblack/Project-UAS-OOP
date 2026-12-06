@@ -8,6 +8,7 @@ from pathlib import Path
 
 from typing import TYPE_CHECKING
 
+# import lokal di fungsi dipakai untuk menghindari circular import dengan models
 if TYPE_CHECKING:
     from models import Card, Deck, Question, ReviewLog
 from utils.exceptions import BagBugBagError
