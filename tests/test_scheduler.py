@@ -90,39 +90,49 @@ class TestStudySessionIntegration(unittest.TestCase):
     def setUp(self) -> None:
         self.hari_ini = date(2026, 11, 30)
         self.deck = Deck("Pemrograman Berorientasi Objek", "Persiapan UAS")
-        self.deck.tambah_soal(
-            MultipleChoice(
-                teks="Dekorator method abstrak di modul abc?",
-                opsi={"A": "@property", "B": "@abstractmethod"},
-                kunci_jawaban="B",
-                topik="Abstraction",
-            ),
-            card_id="c-pg",
-        )
-        self.deck.tambah_soal(
-            TrueFalse(
-                teks="Composition berarti objek bagian ikut hilang saat induk dihapus.",
-                kunci_jawaban=True,
-                topik="Relationship",
-            ),
-            card_id="c-tf",
-        )
-        self.deck.tambah_soal(
-            ShortEssay(
-                teks="Jelaskan manfaat Strategy Pattern dalam OOP.",
-                rubrik=Rubrik(
-                    jawaban_acuan=(
-                        "Strategy Pattern memungkinkan algoritma ditukar saat "
-                        "runtime lewat polimorfisme."
-                    ),
-                    kata_kunci=(
-                        KataKunci("algoritma", 0.5),
-                        KataKunci("polimorfisme", 0.5),
-                    ),
+
+        self.deck.tambah_kartu(
+            Card(
+                question=MultipleChoice(
+                    teks="Dekorator method abstrak di modul abc?",
+                    opsi={"A": "@property", "B": "@abstractmethod"},
+                    kunci_jawaban="B",
+                    topik="Abstraction",
                 ),
-                topik="Design Pattern",
-            ),
-            card_id="c-esai",
+                card_id="c-pg",
+                due_date=self.hari_ini,
+            )
+        )
+        self.deck.tambah_kartu(
+            Card(
+                question=TrueFalse(
+                    teks="Composition berarti objek bagian ikut hilang saat induk dihapus.",
+                    kunci_jawaban=True,
+                    topik="Relationship",
+                ),
+                card_id="c-tf",
+                due_date=self.hari_ini,
+            )
+        )
+        self.deck.tambah_kartu(
+            Card(
+                question=ShortEssay(
+                    teks="Jelaskan manfaat Strategy Pattern dalam OOP.",
+                    rubrik=Rubrik(
+                        jawaban_acuan=(
+                            "Strategy Pattern memungkinkan algoritma ditukar "
+                            "saat runtime lewat polimorfisme."
+                        ),
+                        kata_kunci=(
+                            KataKunci("algoritma", 0.5),
+                            KataKunci("polimorfisme", 0.5),
+                        ),
+                    ),
+                    topik="Design Pattern",
+                ),
+                card_id="c-esai",
+                due_date=self.hari_ini,
+            )
         )
 
     def test_sesi_end_to_end_semua_tipe_soal_dan_input_tidak_valid(self) -> None:
