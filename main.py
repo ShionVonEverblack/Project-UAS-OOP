@@ -1,5 +1,8 @@
+"""Entry point utama aplikasi BagBugBag (GUI Tkinter default, mendukung mode --cli)."""
+
 from __future__ import annotations
 
+import sys
 from datetime import date
 from pathlib import Path
 
@@ -144,7 +147,11 @@ def tambah_soal_baru(repo: Repository) -> None:
             soal = MultipleChoice(teks=teks, opsi=opsi, kunci_jawaban=kunci, topik=topik)
         elif tipe == "2":
             kunci_str = input("Kunci (Benar/Salah): ").strip().lower()
-            soal = TrueFalse(teks=teks, kunci_jawaban=kunci_str in {"benar", "true", "b"}, topik=topik)
+            soal = TrueFalse(
+                teks=teks,
+                kunci_jawaban=kunci_str in {"benar", "true", "b"},
+                topik=topik,
+            )
         elif tipe == "3":
             acuan = input("Jawaban acuan rubrik: ").strip()
             kata_raw = input("Kata kunci (pisahkan dengan koma): ").strip()
@@ -175,7 +182,7 @@ def tampilkan_statistik(analytics: AnalyticsService, repo: Repository) -> None:
     print(f"Rata-rata Skor       : {rekap['rata_rata_skor_global']}")
 
     print("\nRincian per Deck:")
-    for item in rekap["rincian_deck"]:
+    for item in rekap["rincian_deck"]:  # type: ignore[union-attr]
         print(
             f"  - {item['nama']}: {item['jumlah_kartu']} kartu, "
             f"{item['jatuh_tempo']} due, akurasi {item['akurasi']}%"
@@ -202,10 +209,14 @@ def menu_ekspor_impor(analytics: AnalyticsService, repo: Repository) -> None:
     try:
         folder = Path("exports")
         if aksi == "1":
-            tujuan = analytics.ekspor_laporan(folder / "riwayat_review.csv", format_ekspor="csv")
+            tujuan = analytics.ekspor_laporan(
+                folder / "riwayat_review.csv", format_ekspor="csv"
+            )
             print(f"Berhasil ekspor CSV ke: {tujuan}")
         elif aksi == "2":
-            tujuan = analytics.ekspor_laporan(folder / "ringkasan_performa.json", format_ekspor="json")
+            tujuan = analytics.ekspor_laporan(
+                folder / "ringkasan_performa.json", format_ekspor="json"
+            )
             print(f"Berhasil ekspor JSON ke: {tujuan}")
         elif aksi == "3":
             deck = _pilih_deck(repo.muat_semua_deck())
@@ -262,4 +273,9 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    if "--cli" in sys.argv:
+        main()
+    else:
+        from gui import jalankan_gui
+
+        jalankan_gui()
