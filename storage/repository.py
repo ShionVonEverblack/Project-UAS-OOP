@@ -164,6 +164,13 @@ class Repository:
                 "DELETE FROM decks WHERE deck_id = ?", (deck_id,)
             )
             return cursor.rowcount > 0
+            
+            
+    def hapus_kartu(self, card_id: str) -> bool:
+        """Menghapus satu kartu beserta riwayat review-nya dari tabel cards."""
+        with self._koneksi() as conn:
+            cursor = conn.execute("DELETE FROM cards WHERE card_id = ?", (card_id,))
+            return cursor.rowcount > 0
 
     def simpan_review_log(self, deck_id: str, log: ReviewLog) -> None:
         if not isinstance(log, ReviewLog):
