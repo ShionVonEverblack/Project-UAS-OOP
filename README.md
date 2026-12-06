@@ -4,13 +4,13 @@ Aplikasi desktop Python berbasis Pemrograman Berorientasi Objek (OOP) untuk memb
 
 ## Pembagian Modul Tim
 
-### Checkpoint 1 — Core OOP & CLI (Minggu ke-14)
+### Checkpoint 1 - Core OOP & CLI (Minggu ke-14)
 
 - **Anggota 1 (Muhammad Ibnu Reza - 25032014031):** `models/`, `utils/exceptions.py`, `tests/test_models.py`
 - **Anggota 2 (Farell Edward Surya Muler - 25032014039):** `grader/`, `scheduler/`, `services/study_session.py`, `tests/test_grader.py`, `tests/test_scheduler.py`
 - **Anggota 3 (Randika Aria Baskara - 25032014075):** `storage/`, `utils/file_handler.py`, `services/analytics.py`, `services/notifier.py`, `main.py`, `demo_simulasi.py`, `tests/test_storage.py`
 
-### Checkpoint 2 — GUI Tkinter & Integrasi (Minggu ke-15)
+### Checkpoint 2 - GUI Tkinter & Integrasi (Minggu ke-15)
 
 - **Muhammad Ibnu Reza (25032014031):** `storage/repository.py` (`hapus_kartu()`), `gui/__init__.py`, `gui/app.py`, `gui/tab_stats.py`, pembaruan `main.py` (`feat/gui-app-stats`)
 - **Farell Edward Surya Muler (25032014039):** perbaikan `due_date` eksplisit pada `tests/test_scheduler.py`, `gui/tab_study.py` (`feat/gui-study`)
@@ -89,7 +89,7 @@ Seluruh logika inti tersebut terintegrasi dengan **storage** (`Repository` SQLit
 
 ## Prasyarat & Instalasi
 
-- **Versi Python:** Disarankan **Python 3.12 atau 3.13** agar instalasi `scikit-learn` berjalan stabil dan seragam di seluruh perangkat tim (hindari Python 3.14 bila _prebuilt wheel_ belum tersedia).
+- **Versi Python:** Disarankan **Python 3.12 atau 3.13** agar instalasi `scikit-learn` berjalan stabil
 - **GUI:** `tkinter` (bawaan instalasi standar Python di Windows/macOS; di Linux pasang `python3-tk`).
 
 ### Setup Lingkungan Kerja (Windows PowerShell)
@@ -107,8 +107,6 @@ python -m pip install -r requirements.txt
 python -c "from grader import TfidfGrader; print('Mode Grader:', TfidfGrader().mode_mesin)"
 python -c "import tkinter as tk; print('Tkinter OK:', tk.TkVersion)"
 ```
-
-> File database lokal (`*.db`) dan kredensial (`.env`) dikecualikan lewat `.gitignore`. Database SQLite (`data/bagbugbag.db`) beserta data soal contoh akan dibuat otomatis saat aplikasi pertama kali dijalankan.
 
 ## Cara Menjalankan
 
