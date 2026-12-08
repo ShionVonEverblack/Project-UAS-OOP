@@ -60,10 +60,10 @@ class TabDeck(ctk.CTkFrame):
         # baris induk = mata kuliah, anaknya = deck
         self.__tree_deck.configure(show="tree headings")
         self.__tree_deck.heading("#0", text="Mata Kuliah / Deck", anchor="w")
-        self.__tree_deck.column("#0", width=200, stretch=True)
+        self.__tree_deck.column("#0", width=tema.px(200), stretch=True)
         self.__tree_deck.column("kartu", stretch=False)
         self.__tree_deck.column("due", stretch=False)
-        self.__tree_deck.tag_configure("mk", font=("Segoe UI", 10, "bold"), foreground=tema.NAVY)
+        self.__tree_deck.tag_configure("mk", font=tema.font_tabel(tebal=True), foreground=tema.NAVY)
         wadah_deck.grid(row=1, column=0, sticky="nsew", padx=10)
         self.__tree_deck.bind("<<TreeviewSelect>>", self._saat_pilih_deck)
 
@@ -229,7 +229,7 @@ class TabDeck(ctk.CTkFrame):
                 self.__frame_spesifik,
                 "Format: kata:bobot dipisah koma (contoh: enkapsulasi:0.6, setter:0.4). Bobot default 1.0.",
                 True,
-                font=tema.font(11),
+                font=tema.font(12),
             ).grid(row=2, column=1, columnspan=3, sticky="w", padx=(6, 0))
 
     def refresh(self) -> None:
@@ -314,7 +314,7 @@ class TabDeck(ctk.CTkFrame):
         combo_mk = tema.pilihan(frame, self.__repo.daftar_mata_kuliah(), width=280, state="normal")
         combo_mk.set(self.__deck_aktif.mata_kuliah if self.__deck_aktif else "")
         combo_mk.grid(row=0, column=1, pady=6, padx=(10, 0))
-        tema.label(frame, "Pilih yang ada atau ketik mata kuliah baru.", True, font=tema.font(11)).grid(
+        tema.label(frame, "Pilih yang ada atau ketik mata kuliah baru.", True, font=tema.font(12)).grid(
             row=1, column=1, sticky="w", padx=(10, 0)
         )
 

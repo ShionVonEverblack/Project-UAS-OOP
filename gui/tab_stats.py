@@ -69,7 +69,7 @@ class TabStats(ctk.CTkFrame):
         tema.judul_kartu(box_deck, "Performa per Deck").grid(
             row=0, column=0, sticky="w", padx=14, pady=(10, 0)
         )
-        tema.label(box_deck, "Klik baris untuk melihat kartu tersulit", True, font=tema.font(11)).grid(
+        tema.label(box_deck, "Klik baris untuk melihat kartu tersulit", True, font=tema.font(12)).grid(
             row=1, column=0, sticky="w", padx=14, pady=(0, 4)
         )
         wadah_deck, self.__tree_deck = tema.buat_tabel(
@@ -93,7 +93,7 @@ class TabStats(ctk.CTkFrame):
         tema.judul_kartu(box_sulit, "Top 5 Kartu Tersulit").grid(
             row=0, column=0, sticky="w", padx=14, pady=(10, 0)
         )
-        tema.label(box_sulit, "Pada deck yang dipilih di sebelah kiri", True, font=tema.font(11)).grid(
+        tema.label(box_sulit, "Pada deck yang dipilih di sebelah kiri", True, font=tema.font(12)).grid(
             row=1, column=0, sticky="w", padx=14, pady=(0, 4)
         )
         wadah_sulit, self.__tree_sulit = tema.buat_tabel(

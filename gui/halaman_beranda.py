@@ -195,7 +195,7 @@ class HalamanBeranda(ctk.CTkFrame):
         bar.set(dipelajari / total if total else 0)
         bar.grid(row=0, column=0, sticky="ew")
         ctk.CTkLabel(
-            bawah, text=f"{dipelajari}/{total} dipelajari", font=tema.font(11),
+            bawah, text=f"{dipelajari}/{total} dipelajari", font=tema.font(12),
             text_color=tema.REDUP,
         ).grid(row=0, column=1, padx=(10, 0))
         kartu.rowconfigure(3, weight=1)

@@ -211,7 +211,7 @@ class TabStudy(ctk.CTkFrame):
                 btn.pack(fill="x", pady=5)
                 self.__tombol_opsi[label] = btn
             tema.label(self.__area_jawab, "Klik jawaban atau tekan huruf A-D di keyboard.", True,
-                       font=tema.font(11)).pack(anchor="w", pady=(4, 0))
+                       font=tema.font(12)).pack(anchor="w", pady=(4, 0))
         elif isinstance(soal, TrueFalse):
             baris = ctk.CTkFrame(self.__area_jawab, fg_color="transparent")
             baris.pack(fill="x")
@@ -236,7 +236,7 @@ class TabStudy(ctk.CTkFrame):
             bawah = ctk.CTkFrame(self.__area_jawab, fg_color="transparent")
             bawah.pack(fill="x", pady=(10, 0))
             tema.label(bawah, "Tulis dengan kalimatmu sendiri. Ctrl+Enter untuk mengirim.", True,
-                       font=tema.font(11)).pack(side="left")
+                       font=tema.font(12)).pack(side="left")
             self.__btn_kirim_esai = tema.tombol(
                 bawah, "Kirim Jawaban", lambda: self._kirim(None), "utama", nama_ikon="check", width=170, height=42
             )
@@ -338,7 +338,7 @@ class TabStudy(ctk.CTkFrame):
 
         for teks in baris_detail:
             ctk.CTkLabel(
-                panel, text=teks, font=tema.font(13), text_color=tema.TEKS, anchor="w",
+                panel, text=teks, font=tema.font(14), text_color=tema.TEKS, anchor="w",
                 justify="left", wraplength=self.LEBAR_KONTEN - 120,
             ).pack(fill="x", padx=60, pady=1)
 
@@ -346,7 +346,7 @@ class TabStudy(ctk.CTkFrame):
         jadwal = "besok" if hari == 1 else f"{hari} hari lagi"
         ctk.CTkLabel(
             panel, text=f"Rekomendasi: kartu ini akan muncul lagi {jadwal} ({kartu.due_date.strftime('%d-%m-%Y')}).",
-            font=tema.font(12), text_color=tema.REDUP, anchor="w",
+            font=tema.font(13), text_color=tema.REDUP, anchor="w",
         ).pack(fill="x", padx=60, pady=(4, 14))
 
         terakhir = self.__sesi is not None and self.__sesi.kartu_berikutnya() is None

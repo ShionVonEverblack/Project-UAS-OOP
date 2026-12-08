@@ -27,6 +27,11 @@ NAVY_MUDA = "#E8EEF7"
 
 FOLDER_IKON = Path(__file__).resolve().parent.parent / "assets" / "icons"
 
+# Treeview milik ttk tidak ikut diskalakan CustomTkinter, jadi ukurannya dihitung manual
+UKURAN_TABEL = 14
+TINGGI_BARIS_TABEL = 34
+_skala = 1.0
+
 # warna aksen kartu mata kuliah: (latar ikon, latar lembut)
 PALET_MATA_KULIAH = [
     ("#2563EB", "#E8F0FE"),
@@ -76,6 +81,10 @@ def terapkan_tema(root: tk.Misc) -> None:
     ctk.set_appearance_mode("light")
     ctk.set_default_color_theme("blue")
 
+    # shortcut: skala dibaca sekali saat start, pindah ke monitor beda DPI butuh restart
+    global _skala
+    _skala = ctk.ScalingTracker.get_widget_scaling(root)
+
     # Treeview belum ada di CustomTkinter, jadi ditata lewat ttk agar warnanya senada
     style = ttk.Style(root)
     style.theme_use("clam")
@@ -85,8 +94,8 @@ def terapkan_tema(root: tk.Misc) -> None:
         fieldbackground=KARTU,
         foreground=TEKS,
         borderwidth=0,
-        rowheight=28,
-        font=("Segoe UI", 10),
+        rowheight=px(TINGGI_BARIS_TABEL),
+        font=font_tabel(),
     )
     style.map(
         "Tabel.Treeview",
@@ -99,7 +108,7 @@ def terapkan_tema(root: tk.Misc) -> None:
         foreground="#FFFFFF",
         relief="flat",
         padding=6,
-        font=("Segoe UI", 10, "bold"),
+        font=font_tabel(tebal=True),
     )
     style.map("Tabel.Treeview.Heading", background=[("active", NAVY_HOVER)])
 
@@ -107,6 +116,16 @@ def terapkan_tema(root: tk.Misc) -> None:
 @lru_cache(maxsize=64)
 def font(ukuran: int = 13, tebal: bool = False) -> ctk.CTkFont:
     return ctk.CTkFont(size=ukuran, weight="bold" if tebal else "normal")
+
+
+def px(nilai: int) -> int:
+    """Ukuran piksel yang mengikuti skala layar, sama seperti widget CustomTkinter."""
+    return round(nilai * _skala)
+
+
+def font_tabel(tebal: bool = False) -> tuple[str, int, str]:
+    """Font ttk dengan keluarga dan ukuran persis seperti teks CustomTkinter lainnya."""
+    return font(UKURAN_TABEL, tebal).create_scaled_tuple(_skala)
 
 
 def kepala_halaman(parent: tk.Misc, judul: str, subjudul: str = "") -> ctk.CTkFrame:
@@ -233,7 +252,7 @@ def buat_tabel(
     terlebar = max(kolom, key=lambda k: k[2])[0]
     for kid, judul, lebar, rata in kolom:
         tree.heading(kid, text=judul)
-        tree.column(kid, width=lebar, anchor=rata, stretch=(kid == terlebar))
+        tree.column(kid, width=px(lebar), anchor=rata, stretch=(kid == terlebar))
     tree.grid(row=0, column=0, sticky="nsew")
     scroll = ctk.CTkScrollbar(wadah, command=tree.yview)
     scroll.grid(row=0, column=1, sticky="ns", padx=(4, 0))

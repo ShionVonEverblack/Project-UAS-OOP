@@ -153,7 +153,7 @@ class KerangkaUtama(ctk.CTkFrame):
         ctk.CTkLabel(
             teks_profil,
             text=f"@{self.__pengguna.username}",
-            font=tema.font(11),
+            font=tema.font(12),
             text_color="#9FB0C8",
             anchor="w",
         ).pack(anchor="w")
