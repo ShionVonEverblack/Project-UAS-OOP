@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import random
 from datetime import date
 
 from grader import CombinedGrader, Grader
 from models import Card, Deck, HasilJawaban, ReviewLog
 from models.dataclasses import validasi_kualitas_sm2
 from scheduler import Scheduler
-from utils.exceptions import BagBugBagError
+from utils.exceptions import BagBugBagError, DeckKosongError
 
 
 class StudySession:
@@ -16,6 +17,10 @@ class StudySession:
         scheduler: Scheduler,
         grader: Grader | None = None,
         referensi: date | None = None,
+        *,
+        acak: bool = False,
+        semua_kartu: bool = False,
+        rng: random.Random | None = None,
     ) -> None:
         if not isinstance(deck, Deck):
             raise TypeError("Parameter deck harus bertipe Deck.")
@@ -28,6 +33,11 @@ class StudySession:
         self.__scheduler = scheduler
         self.__grader = grader if grader is not None else CombinedGrader()
         self.__referensi = referensi
+        self.__acak = acak
+        # semua_kartu=True: latihan bebas, tidak hanya kartu yang jatuh tempo
+        self.__semua_kartu = semua_kartu
+        self.__rng = rng if rng is not None else random.Random()
+        self.__total_soal = 0
         self.__antrean: list[Card] = []
         self.__riwayat_log: list[ReviewLog] = []
         self.__hasil_sesi: list[HasilJawaban] = []
@@ -57,8 +67,24 @@ class StudySession:
     def riwayat_log(self) -> list[ReviewLog]:
         return list(self.__riwayat_log)
 
+    @property
+    def total_soal(self) -> int:
+        return self.__total_soal
+
+    @property
+    def nomor_soal(self) -> int:
+        return self.__total_soal - len(self.__antrean) + 1
+
     def mulai(self) -> list[Card]:
-        self.__antrean = self.__deck.jatuh_tempo(referensi=self.__referensi)
+        if self.__semua_kartu:
+            if len(self.__deck) == 0:
+                raise DeckKosongError(self.__deck.nama)
+            self.__antrean = sorted(self.__deck.daftar_kartu())
+        else:
+            self.__antrean = self.__deck.jatuh_tempo(referensi=self.__referensi)
+        if self.__acak:
+            self.__rng.shuffle(self.__antrean)
+        self.__total_soal = len(self.__antrean)
         self.__riwayat_log = []
         self.__hasil_sesi = []
         self.__aktif = True
@@ -86,7 +112,23 @@ class StudySession:
             if kualitas_override is not None
             else hasil.kualitas_saran
         )
+        return self._catat_hasil(kartu, hasil, kualitas)
 
+    def waktu_habis(self) -> tuple[HasilJawaban, ReviewLog]:
+        """Catat kartu aktif sebagai gagal (kualitas 0) karena batas waktu habis."""
+        if not self.__aktif or not self.__antrean:
+            raise BagBugBagError("Tidak ada kartu aktif untuk dicatat.")
+        hasil = HasilJawaban(
+            benar=False,
+            skor=0.0,
+            kualitas_saran=0,
+            umpan_balik="Waktu habis sebelum jawaban dikirim. Kartu ini akan diulang besok.",
+        )
+        return self._catat_hasil(self.__antrean[0], hasil, 0)
+
+    def _catat_hasil(
+        self, kartu: Card, hasil: HasilJawaban, kualitas: int
+    ) -> tuple[HasilJawaban, ReviewLog]:
         self.__scheduler.jadwalkan(kartu, kualitas, referensi=self.__referensi)
         # keluarkan kartu dari antrean setelah berhasil dijadwalkan
         self.__antrean.pop(0)
@@ -122,6 +164,7 @@ class StudySession:
             "deck_id": self.__deck.deck_id,
             "nama_deck": self.__deck.nama,
             "total_dijawab": total_dijawab,
+            "total_soal": self.__total_soal,
             "total_benar": total_benar,
             "akurasi": akurasi,
             "rata_rata_skor": rata_skor,

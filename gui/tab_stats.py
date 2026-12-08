@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox
 
+import customtkinter as ctk
+
+from gui import tema
 from services import (
     AnalyticsService,
     ConsoleNotifier,
@@ -14,9 +17,9 @@ from utils import catat_log_aktivitas
 from utils.exceptions import BagBugBagError
 
 
-class TabStats(ttk.Frame):
+class TabStats(ctk.CTkFrame):
     def __init__(self, parent: tk.Misc, repository: Repository) -> None:
-        super().__init__(parent, padding=12)
+        super().__init__(parent, fg_color="transparent")
         self.__repo = repository
         self.__analytics = AnalyticsService(repository)
         self.__console_notifier = ConsoleNotifier(cetak_ke_layar=False)
@@ -35,94 +38,91 @@ class TabStats(ttk.Frame):
         self.rowconfigure(1, weight=1)
 
         # ringkasan angka global
-        box_kpi = ttk.LabelFrame(self, text="Ringkasan Performa Global", padding=10)
+        box_kpi = ctk.CTkFrame(self, fg_color="transparent")
         box_kpi.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 10))
 
         self.__kpi_vars: dict[str, tk.StringVar] = {}
         daftar_kpi = [
-            ("total_deck", "Total Deck"),
-            ("total_kartu", "Total Kartu"),
-            ("total_jatuh_tempo", "Jatuh Tempo"),
-            ("total_review", "Total Review"),
-            ("akurasi_global", "Akurasi Global"),
-            ("rata_rata_skor_global", "Rata-rata Skor"),
+            ("total_deck", "Total Deck", tema.NAVY),
+            ("total_kartu", "Total Kartu", tema.NAVY),
+            ("total_jatuh_tempo", "Jatuh Tempo", tema.MERAH),
+            ("total_review", "Total Review", tema.NAVY),
+            ("akurasi_global", "Akurasi Global", tema.HIJAU),
+            ("rata_rata_skor_global", "Rata-rata Skor", tema.BIRU),
         ]
-        for idx, (key, judul) in enumerate(daftar_kpi):
+        for idx, (key, judul, warna) in enumerate(daftar_kpi):
             box_kpi.columnconfigure(idx, weight=1)
-            kartu_kpi = ttk.Frame(box_kpi, padding=6, relief="groove")
-            kartu_kpi.grid(row=0, column=idx, sticky="ew", padx=4)
-            ttk.Label(kartu_kpi, text=judul, foreground="#475569").pack()
+            kartu_kpi = tema.kartu(box_kpi)
+            kartu_kpi.grid(row=0, column=idx, sticky="ew", padx=(0 if idx == 0 else 5, 0 if idx == 5 else 5))
+            tema.label(kartu_kpi, judul, True, font=tema.font(12)).pack(pady=(10, 0))
             var = tk.StringVar(value="-")
-            ttk.Label(kartu_kpi, textvariable=var, font=("Segoe UI", 14, "bold")).pack()
+            ctk.CTkLabel(
+                kartu_kpi, textvariable=var, font=tema.font(26, True), text_color=warna
+            ).pack(pady=(0, 10))
             self.__kpi_vars[key] = var
 
         # tabel performa per deck
-        box_deck = ttk.LabelFrame(
-            self,
-            text="Performa per Deck (Klik baris untuk lihat kartu tersulit)",
-            padding=8,
-        )
+        box_deck = tema.kartu(self)
         box_deck.grid(row=1, column=0, sticky="nsew", padx=(0, 8))
         box_deck.columnconfigure(0, weight=1)
-        box_deck.rowconfigure(0, weight=1)
-
-        self.__tree_deck = ttk.Treeview(
-            box_deck,
-            columns=("nama", "kartu", "due", "akurasi", "skor"),
-            show="headings",
-            selectmode="browse",
+        box_deck.rowconfigure(2, weight=1)
+        tema.judul_kartu(box_deck, "Performa per Deck").grid(
+            row=0, column=0, sticky="w", padx=14, pady=(10, 0)
         )
-        for col, teks, lebar, rata in [
-            ("nama", "Nama Deck", 170, "w"),
-            ("kartu", "Kartu", 55, "center"),
-            ("due", "Due", 50, "center"),
-            ("akurasi", "Akurasi", 75, "center"),
-            ("skor", "Rata Skor", 75, "center"),
-        ]:
-            self.__tree_deck.heading(col, text=teks)
-            self.__tree_deck.column(col, width=lebar, anchor=rata)
-        self.__tree_deck.grid(row=0, column=0, sticky="nsew")
+        tema.label(box_deck, "Klik baris untuk melihat kartu tersulit", True, font=tema.font(11)).grid(
+            row=1, column=0, sticky="w", padx=14, pady=(0, 4)
+        )
+        wadah_deck, self.__tree_deck = tema.buat_tabel(
+            box_deck,
+            [
+                ("nama", "Nama Deck", 190, "w"),
+                ("kartu", "Kartu", 55, "center"),
+                ("due", "Due", 48, "center"),
+                ("akurasi", "Akurasi", 80, "center"),
+                ("skor", "Rata Skor", 90, "center"),
+            ],
+        )
+        wadah_deck.grid(row=2, column=0, sticky="nsew", padx=10, pady=(0, 10))
         self.__tree_deck.bind("<<TreeviewSelect>>", self._saat_pilih_deck)
 
         # tabel 5 kartu tersulit
-        box_sulit = ttk.LabelFrame(
-            self, text="Top 5 Kartu Tersulit pada Deck Terpilih", padding=8
-        )
+        box_sulit = tema.kartu(self)
         box_sulit.grid(row=1, column=1, sticky="nsew")
         box_sulit.columnconfigure(0, weight=1)
-        box_sulit.rowconfigure(0, weight=1)
-
-        self.__tree_sulit = ttk.Treeview(
-            box_sulit,
-            columns=("id", "salah", "ef", "topik", "teks"),
-            show="headings",
+        box_sulit.rowconfigure(2, weight=1)
+        tema.judul_kartu(box_sulit, "Top 5 Kartu Tersulit").grid(
+            row=0, column=0, sticky="w", padx=14, pady=(10, 0)
         )
-        for col, teks, lebar, rata in [
-            ("id", "ID", 70, "center"),
-            ("salah", "Salah", 62, "center"),
-            ("ef", "EF", 50, "center"),
-            ("topik", "Topik", 95, "w"),
-            ("teks", "Pertanyaan", 210, "w"),
-        ]:
-            self.__tree_sulit.heading(col, text=teks)
-            self.__tree_sulit.column(col, width=lebar, anchor=rata)
-        self.__tree_sulit.grid(row=0, column=0, sticky="nsew")
+        tema.label(box_sulit, "Pada deck yang dipilih di sebelah kiri", True, font=tema.font(11)).grid(
+            row=1, column=0, sticky="w", padx=14, pady=(0, 4)
+        )
+        wadah_sulit, self.__tree_sulit = tema.buat_tabel(
+            box_sulit,
+            [
+                ("id", "ID", 90, "center"),
+                ("salah", "Salah", 62, "center"),
+                ("ef", "EF", 50, "center"),
+                ("topik", "Topik", 115, "w"),
+                ("teks", "Pertanyaan", 210, "w"),
+            ],
+        )
+        wadah_sulit.grid(row=2, column=0, sticky="nsew", padx=10, pady=(0, 10))
 
         # tombol ekspor dan pengingat
-        box_aksi = ttk.Frame(self)
+        box_aksi = ctk.CTkFrame(self, fg_color="transparent")
         box_aksi.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(10, 0))
 
-        ttk.Button(box_aksi, text="Muat Ulang", command=self.refresh).pack(
+        tema.tombol(box_aksi, "Muat Ulang", self.refresh, "sekunder", width=110).pack(
             side="left", padx=(0, 8)
         )
-        ttk.Button(
-            box_aksi, text="Ekspor Riwayat (CSV)", command=lambda: self._ekspor("csv")
+        tema.tombol(
+            box_aksi, "Ekspor Riwayat (CSV)", lambda: self._ekspor("csv"), "utama", width=170
         ).pack(side="left", padx=(0, 8))
-        ttk.Button(
-            box_aksi, text="Ekspor Ringkasan (JSON)", command=lambda: self._ekspor("json")
+        tema.tombol(
+            box_aksi, "Ekspor Ringkasan (JSON)", lambda: self._ekspor("json"), "utama", width=190
         ).pack(side="left", padx=(0, 8))
-        ttk.Button(
-            box_aksi, text="Cek & Kirim Pengingat Harian", command=self._cek_pengingat
+        tema.tombol(
+            box_aksi, "Cek & Kirim Pengingat Harian", self._cek_pengingat, "aksen", width=230
         ).pack(side="right")
 
     def refresh(self) -> None:

@@ -1,9 +1,21 @@
 PRAGMA foreign_keys = ON;
 
+CREATE TABLE IF NOT EXISTS users (
+    user_id TEXT PRIMARY KEY,
+    username TEXT NOT NULL UNIQUE,
+    nama_lengkap TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    salt TEXT NOT NULL,
+    dibuat_pada TEXT NOT NULL
+);
+
+-- user_id NULL = deck bersama (dipakai mode CLI dan data lama)
 CREATE TABLE IF NOT EXISTS decks (
     deck_id TEXT PRIMARY KEY,
     nama TEXT NOT NULL,
-    deskripsi TEXT NOT NULL DEFAULT ''
+    deskripsi TEXT NOT NULL DEFAULT '',
+    mata_kuliah TEXT NOT NULL DEFAULT 'Umum',
+    user_id TEXT REFERENCES users(user_id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS cards (

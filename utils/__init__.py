@@ -1,5 +1,7 @@
 from .exceptions import (
+    AutentikasiGagalError,
     BagBugBagError,
+    DataPenggunaTidakValidError,
     DatabaseError,
     DeckKosongError,
     EaseFactorTidakValidError,
@@ -7,6 +9,7 @@ from .exceptions import (
     KartuTidakDitemukanError,
     RubrikTidakValidError,
     SoalTidakValidError,
+    UsernameSudahDipakaiError,
 )
 
 from .file_handler import (
@@ -18,7 +21,9 @@ from .file_handler import (
 )
 
 __all__ = [
+    "AutentikasiGagalError",
     "BagBugBagError",
+    "DataPenggunaTidakValidError",
     "DatabaseError",
     "DeckKosongError",
     "EaseFactorTidakValidError",
@@ -26,6 +31,7 @@ __all__ = [
     "KartuTidakDitemukanError",
     "RubrikTidakValidError",
     "SoalTidakValidError",
+    "UsernameSudahDipakaiError",
     "catat_log_aktivitas",
     "ekspor_deck_json",
     "ekspor_ringkasan_json",

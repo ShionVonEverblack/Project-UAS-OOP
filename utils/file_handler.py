@@ -32,6 +32,7 @@ def ekspor_deck_json(deck: Deck, path: str | Path) -> Path:
         "deck_id": deck.deck_id,
         "nama": deck.nama,
         "deskripsi": deck.deskripsi,
+        "mata_kuliah": deck.mata_kuliah,
         "cards": [
             {
                 "card_id": kartu.card_id,
@@ -71,6 +72,7 @@ def impor_deck_json(path: str | Path) -> Deck:
         nama=str(dokumen["nama"]),
         deskripsi=str(dokumen.get("deskripsi", "")),
         deck_id=str(dokumen["deck_id"]) if dokumen.get("deck_id") else None,
+        mata_kuliah=str(dokumen.get("mata_kuliah", Deck.MATA_KULIAH_DEFAULT)),
     )
 
     daftar_cards = dokumen.get("cards", [])

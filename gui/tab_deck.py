@@ -2,8 +2,11 @@ from __future__ import annotations
 
 import tkinter as tk
 from collections.abc import Callable
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox
 
+import customtkinter as ctk
+
+from gui import tema
 from models import (
     Deck,
     KataKunci,
@@ -14,17 +17,17 @@ from models import (
 )
 from storage import Repository
 from utils import catat_log_aktivitas, ekspor_deck_json, impor_deck_json
-from utils.exceptions import BagBugBagError
+from utils.exceptions import BagBugBagError, DatabaseError
 
 
-class TabDeck(ttk.Frame):
+class TabDeck(ctk.CTkFrame):
     def __init__(
         self,
         parent: tk.Misc,
         repository: Repository,
         on_data_changed: Callable[[], None],
     ) -> None:
-        super().__init__(parent, padding=12)
+        super().__init__(parent, fg_color="transparent")
         self.__repo = repository
         self.__on_data_changed = on_data_changed
         self.__daftar_deck: list[Deck] = []
@@ -34,213 +37,200 @@ class TabDeck(ttk.Frame):
         self.refresh()
 
     def _bangun_ui(self) -> None:
-        self.columnconfigure(0, weight=1)
-        self.columnconfigure(1, weight=2)
+        self.columnconfigure(0, weight=2, uniform="panel")
+        self.columnconfigure(1, weight=3, uniform="panel")
         self.rowconfigure(0, weight=1)
 
         # panel kiri: daftar deck
-        frame_kiri = ttk.LabelFrame(self, text="Daftar Deck Materi", padding=8)
+        frame_kiri = tema.kartu(self)
         frame_kiri.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
         frame_kiri.columnconfigure(0, weight=1)
-        frame_kiri.rowconfigure(0, weight=1)
-
-        self.__tree_deck = ttk.Treeview(
-            frame_kiri,
-            columns=("nama", "kartu", "due"),
-            show="headings",
-            selectmode="browse",
+        frame_kiri.rowconfigure(1, weight=1)
+        tema.judul_kartu(frame_kiri, "Daftar Deck Materi").grid(
+            row=0, column=0, sticky="w", padx=14, pady=(10, 4)
         )
-        self.__tree_deck.heading("nama", text="Nama Deck")
-        self.__tree_deck.heading("kartu", text="Kartu")
-        self.__tree_deck.heading("due", text="Due")
-        self.__tree_deck.column("nama", width=180, anchor="w")
-        self.__tree_deck.column("kartu", width=55, anchor="center")
-        self.__tree_deck.column("due", width=55, anchor="center")
-        self.__tree_deck.grid(row=0, column=0, sticky="nsew")
+
+        wadah_deck, self.__tree_deck = tema.buat_tabel(
+            frame_kiri,
+            [
+                ("kartu", "Soal", 46, "center"),
+                ("due", "Due", 46, "center"),
+            ],
+        )
+        # baris induk = mata kuliah, anaknya = deck
+        self.__tree_deck.configure(show="tree headings")
+        self.__tree_deck.heading("#0", text="Mata Kuliah / Deck", anchor="w")
+        self.__tree_deck.column("#0", width=200, stretch=True)
+        self.__tree_deck.column("kartu", stretch=False)
+        self.__tree_deck.column("due", stretch=False)
+        self.__tree_deck.tag_configure("mk", font=("Segoe UI", 10, "bold"), foreground=tema.NAVY)
+        wadah_deck.grid(row=1, column=0, sticky="nsew", padx=10)
         self.__tree_deck.bind("<<TreeviewSelect>>", self._saat_pilih_deck)
 
-        scroll_deck = ttk.Scrollbar(
-            frame_kiri, orient="vertical", command=self.__tree_deck.yview
-        )
-        self.__tree_deck.configure(yscrollcommand=scroll_deck.set)
-        scroll_deck.grid(row=0, column=1, sticky="ns")
-
-        btn_deck = ttk.Frame(frame_kiri)
-        btn_deck.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(8, 0))
+        btn_deck = ctk.CTkFrame(frame_kiri, fg_color="transparent")
+        btn_deck.grid(row=2, column=0, sticky="ew", padx=10, pady=10)
         btn_deck.columnconfigure((0, 1), weight=1)
-
-        ttk.Button(btn_deck, text="+ Deck Baru", command=self._buka_dialog_deck).grid(
-            row=0, column=0, sticky="ew", padx=(0, 4), pady=(0, 4)
+        tema.tombol(btn_deck, "Deck Baru", self.buka_dialog_deck, "aksen", nama_ikon="plus").grid(
+            row=0, column=0, sticky="ew", padx=(0, 4), pady=(0, 6)
         )
-        ttk.Button(btn_deck, text="Hapus Deck", command=self._hapus_deck).grid(
-            row=0, column=1, sticky="ew", padx=(4, 0), pady=(0, 4)
+        tema.tombol(btn_deck, "Hapus Deck", self._hapus_deck, "bahaya", nama_ikon="trash").grid(
+            row=0, column=1, sticky="ew", padx=(4, 0), pady=(0, 6)
         )
-        ttk.Button(btn_deck, text="Impor JSON", command=self._impor_deck).grid(
+        tema.tombol(btn_deck, "Impor JSON", self._impor_deck, "sekunder", nama_ikon="file-import").grid(
             row=1, column=0, sticky="ew", padx=(0, 4)
         )
-        ttk.Button(btn_deck, text="Ekspor JSON", command=self._ekspor_deck).grid(
+        tema.tombol(btn_deck, "Ekspor JSON", self._ekspor_deck, "sekunder", nama_ikon="file-export").grid(
             row=1, column=1, sticky="ew", padx=(4, 0)
         )
 
         # panel kanan: daftar kartu & form soal
-        frame_kanan = ttk.Frame(self)
+        frame_kanan = ctk.CTkFrame(self, fg_color="transparent")
         frame_kanan.grid(row=0, column=1, sticky="nsew")
         frame_kanan.columnconfigure(0, weight=1)
         frame_kanan.rowconfigure(0, weight=1)
-        frame_kanan.rowconfigure(1, weight=1)
 
         # daftar kartu di deck terpilih
-        box_kartu = ttk.LabelFrame(frame_kanan, text="Daftar Kartu dalam Deck", padding=8)
+        box_kartu = tema.kartu(frame_kanan)
         box_kartu.grid(row=0, column=0, sticky="nsew", pady=(0, 8))
         box_kartu.columnconfigure(0, weight=1)
-        box_kartu.rowconfigure(0, weight=1)
+        box_kartu.rowconfigure(1, weight=1)
+        tema.judul_kartu(box_kartu, "Daftar Kartu dalam Deck").grid(
+            row=0, column=0, sticky="w", padx=14, pady=(10, 4)
+        )
 
-        self.__tree_kartu = ttk.Treeview(
+        wadah_kartu, self.__tree_kartu = tema.buat_tabel(
             box_kartu,
-            columns=("id", "tipe", "topik", "ef", "due", "teks"),
-            show="headings",
-            selectmode="browse",
-            height=7,
+            [
+                ("id", "ID", 90, "center"),
+                ("tipe", "Tipe", 120, "center"),
+                ("topik", "Topik", 110, "w"),
+                ("ef", "EF", 50, "center"),
+                ("due", "Jatuh Tempo", 105, "center"),
+                ("teks", "Pertanyaan", 240, "w"),
+            ],
+            tinggi=5,
         )
-        for col, judul, lebar, rata in [
-            ("id", "ID", 72, "center"),
-            ("tipe", "Tipe", 95, "center"),
-            ("topik", "Topik", 105, "w"),
-            ("ef", "EF", 48, "center"),
-            ("due", "Jatuh Tempo", 88, "center"),
-            ("teks", "Pertanyaan", 240, "w"),
-        ]:
-            self.__tree_kartu.heading(col, text=judul)
-            self.__tree_kartu.column(col, width=lebar, anchor=rata)
-        self.__tree_kartu.grid(row=0, column=0, sticky="nsew")
+        wadah_kartu.grid(row=1, column=0, sticky="nsew", padx=10)
 
-        scroll_kartu = ttk.Scrollbar(
-            box_kartu, orient="vertical", command=self.__tree_kartu.yview
-        )
-        self.__tree_kartu.configure(yscrollcommand=scroll_kartu.set)
-        scroll_kartu.grid(row=0, column=1, sticky="ns")
-
-        bar_kartu = ttk.Frame(box_kartu)
-        bar_kartu.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(6, 0))
-        self.__lbl_info_deck = ttk.Label(bar_kartu, text="Pilih deck di panel kiri.")
+        bar_kartu = ctk.CTkFrame(box_kartu, fg_color="transparent")
+        bar_kartu.grid(row=2, column=0, sticky="ew", padx=14, pady=8)
+        self.__lbl_info_deck = tema.label(bar_kartu, "Pilih deck di panel kiri.", True)
         self.__lbl_info_deck.pack(side="left")
-        ttk.Button(
-            bar_kartu, text="Hapus Kartu Terpilih", command=self._hapus_kartu
+        tema.tombol(
+            bar_kartu, "Hapus Kartu Terpilih", self._hapus_kartu, "bahaya", width=170
         ).pack(side="right")
 
         # form tambah soal baru
-        box_form = ttk.LabelFrame(
-            frame_kanan, text="Tambah Soal Baru ke Deck Terpilih", padding=8
-        )
-        box_form.grid(row=1, column=0, sticky="nsew")
+        box_form = tema.kartu(frame_kanan)
+        box_form.grid(row=1, column=0, sticky="ew")
         box_form.columnconfigure(1, weight=1)
         box_form.columnconfigure(3, weight=1)
-
-        ttk.Label(box_form, text="Tipe Soal:").grid(row=0, column=0, sticky="w", pady=2)
-        self.__var_tipe = tk.StringVar(value="Pilihan Ganda")
-        combo_tipe = ttk.Combobox(
-            box_form,
-            textvariable=self.__var_tipe,
-            values=("Pilihan Ganda", "Benar/Salah", "Esai Singkat"),
-            state="readonly",
-            width=18,
+        tema.judul_kartu(box_form, "Tambah Soal Baru ke Deck Terpilih").grid(
+            row=0, column=0, columnspan=4, sticky="w", padx=14, pady=(10, 4)
         )
-        combo_tipe.grid(row=0, column=1, sticky="ew", padx=(4, 12), pady=2)
-        combo_tipe.bind("<<ComboboxSelected>>", self._render_form_spesifik)
 
-        ttk.Label(box_form, text="Topik:").grid(row=0, column=2, sticky="w", pady=2)
-        self.__entry_topik = ttk.Entry(box_form)
+        tema.label(box_form, "Tipe Soal").grid(row=1, column=0, sticky="w", padx=(14, 6))
+        self.__combo_tipe = tema.pilihan(
+            box_form,
+            ("Pilihan Ganda", "Benar/Salah", "Esai Singkat"),
+            width=150,
+            command=self._render_form_spesifik,
+        )
+        self.__combo_tipe.set("Pilihan Ganda")
+        self.__combo_tipe.grid(row=1, column=1, sticky="ew", padx=(0, 14), pady=3)
+
+        tema.label(box_form, "Topik").grid(row=1, column=2, sticky="w", padx=(0, 6))
+        self.__entry_topik = tema.isian(box_form)
         self.__entry_topik.insert(0, "Umum")
-        self.__entry_topik.grid(row=0, column=3, sticky="ew", padx=(4, 0), pady=2)
+        self.__entry_topik.grid(row=1, column=3, sticky="ew", padx=(0, 14), pady=3)
 
-        ttk.Label(box_form, text="Pertanyaan:").grid(row=1, column=0, sticky="w", pady=2)
-        self.__entry_teks = ttk.Entry(box_form)
-        self.__entry_teks.grid(row=1, column=1, columnspan=2, sticky="ew", padx=(4, 12), pady=2)
+        tema.label(box_form, "Pertanyaan").grid(row=2, column=0, sticky="w", padx=(14, 6))
+        self.__entry_teks = tema.isian(box_form)
+        self.__entry_teks.grid(row=2, column=1, columnspan=2, sticky="ew", padx=(0, 14), pady=3)
 
-        frame_sulit = ttk.Frame(box_form)
-        frame_sulit.grid(row=1, column=3, sticky="ew", pady=2)
-        ttk.Label(frame_sulit, text="Kesulitan (1-5):").pack(side="left")
-        self.__var_kesulitan = tk.IntVar(value=2)
-        ttk.Spinbox(
-            frame_sulit, from_=1, to=5, textvariable=self.__var_kesulitan, width=5
-        ).pack(side="right")
+        frame_sulit = ctk.CTkFrame(box_form, fg_color="transparent")
+        frame_sulit.grid(row=2, column=3, sticky="ew", padx=(0, 14), pady=3)
+        tema.label(frame_sulit, "Kesulitan (1-5)").pack(side="left")
+        self.__combo_kesulitan = tema.pilihan(frame_sulit, ("1", "2", "3", "4", "5"), width=70)
+        self.__combo_kesulitan.set("2")
+        self.__combo_kesulitan.pack(side="right")
 
         # input khusus sesuai tipe soal
-        self.__frame_spesifik = ttk.Frame(box_form)
-        self.__frame_spesifik.grid(row=2, column=0, columnspan=4, sticky="ew", pady=(6, 6))
+        self.__frame_spesifik = ctk.CTkFrame(box_form, fg_color="transparent")
+        self.__frame_spesifik.grid(row=3, column=0, columnspan=4, sticky="ew", padx=14, pady=(4, 4))
         self.__frame_spesifik.columnconfigure(1, weight=1)
         self.__frame_spesifik.columnconfigure(3, weight=1)
 
-        ttk.Button(
-            box_form, text="Simpan Soal ke Deck", command=self._simpan_soal
-        ).grid(row=3, column=0, columnspan=4, sticky="e")
+        tema.tombol(
+            box_form, "Simpan Soal ke Deck", self._simpan_soal, "utama", width=180
+        ).grid(row=4, column=0, columnspan=4, sticky="e", padx=14, pady=(2, 12))
 
         self._render_form_spesifik()
 
-    def _render_form_spesifik(self, _event: tk.Event | None = None) -> None:
+    def _render_form_spesifik(self, _pilihan: str | None = None) -> None:
         for widget in self.__frame_spesifik.winfo_children():
             widget.destroy()
 
-        tipe = self.__var_tipe.get()
+        tipe = self.__combo_tipe.get()
         if tipe == "Pilihan Ganda":
-            self.__opsi_entries: dict[str, ttk.Entry] = {}
+            self.__opsi_entries: dict[str, ctk.CTkEntry] = {}
             for idx, label in enumerate(("A", "B", "C", "D")):
                 r, c = divmod(idx, 2)
-                teks_lbl = f"Opsi {label}:" if label != "D" else "Opsi D (opsional):"
-                ttk.Label(self.__frame_spesifik, text=teks_lbl).grid(
-                    row=r, column=c * 2, sticky="w", pady=2
+                teks_lbl = f"Opsi {label}" if label != "D" else "Opsi D (opsional)"
+                tema.label(self.__frame_spesifik, teks_lbl).grid(
+                    row=r, column=c * 2, sticky="w", pady=3
                 )
-                ent = ttk.Entry(self.__frame_spesifik)
-                ent.grid(row=r, column=c * 2 + 1, sticky="ew", padx=(4, 10), pady=2)
+                ent = tema.isian(self.__frame_spesifik)
+                ent.grid(row=r, column=c * 2 + 1, sticky="ew", padx=(6, 12), pady=3)
                 self.__opsi_entries[label] = ent
 
-            ttk.Label(self.__frame_spesifik, text="Kunci Benar:").grid(
-                row=2, column=0, sticky="w", pady=2
+            tema.label(self.__frame_spesifik, "Kunci Benar").grid(
+                row=2, column=0, sticky="w", pady=3
             )
-            self.__var_kunci_pg = tk.StringVar(value="A")
-            ttk.Combobox(
-                self.__frame_spesifik,
-                textvariable=self.__var_kunci_pg,
-                values=("A", "B", "C", "D"),
-                state="readonly",
-                width=8,
-            ).grid(row=2, column=1, sticky="w", padx=(4, 0), pady=2)
+            self.__combo_kunci_pg = tema.pilihan(self.__frame_spesifik, ("A", "B", "C", "D"), width=80)
+            self.__combo_kunci_pg.set("A")
+            self.__combo_kunci_pg.grid(row=2, column=1, sticky="w", padx=(6, 0), pady=3)
 
         elif tipe == "Benar/Salah":
-            ttk.Label(self.__frame_spesifik, text="Kunci Pernyataan:").grid(
-                row=0, column=0, sticky="w", pady=4
+            tema.label(self.__frame_spesifik, "Kunci Pernyataan").grid(
+                row=0, column=0, sticky="w", pady=6
             )
-            self.__var_kunci_tf = tk.BooleanVar(value=True)
-            opsi_tf = ttk.Frame(self.__frame_spesifik)
-            opsi_tf.grid(row=0, column=1, sticky="w", pady=4)
-            ttk.Radiobutton(
-                opsi_tf, text="Benar (True)", variable=self.__var_kunci_tf, value=True
-            ).pack(side="left", padx=(0, 14))
-            ttk.Radiobutton(
-                opsi_tf, text="Salah (False)", variable=self.__var_kunci_tf, value=False
-            ).pack(side="left")
+            self.__var_kunci_tf = tk.StringVar(value="Benar")
+            opsi_tf = ctk.CTkFrame(self.__frame_spesifik, fg_color="transparent")
+            opsi_tf.grid(row=0, column=1, sticky="w", padx=(6, 0), pady=6)
+            for teks_opsi in ("Benar", "Salah"):
+                ctk.CTkRadioButton(
+                    opsi_tf,
+                    text=f"{teks_opsi} ({'True' if teks_opsi == 'Benar' else 'False'})",
+                    variable=self.__var_kunci_tf,
+                    value=teks_opsi,
+                    text_color=tema.TEKS,
+                    fg_color=tema.NAVY,
+                    hover_color=tema.NAVY_HOVER,
+                ).pack(side="left", padx=(0, 18))
 
         else:
-            ttk.Label(self.__frame_spesifik, text="Jawaban Acuan:").grid(
-                row=0, column=0, sticky="w", pady=2
+            tema.label(self.__frame_spesifik, "Jawaban Acuan").grid(
+                row=0, column=0, sticky="w", pady=3
             )
-            self.__entry_acuan = ttk.Entry(self.__frame_spesifik)
+            self.__entry_acuan = tema.isian(self.__frame_spesifik)
             self.__entry_acuan.grid(
-                row=0, column=1, columnspan=3, sticky="ew", padx=(4, 0), pady=2
+                row=0, column=1, columnspan=3, sticky="ew", padx=(6, 0), pady=3
             )
 
-            ttk.Label(self.__frame_spesifik, text="Kata Kunci Rubrik:").grid(
-                row=1, column=0, sticky="w", pady=2
+            tema.label(self.__frame_spesifik, "Kata Kunci Rubrik").grid(
+                row=1, column=0, sticky="w", pady=3
             )
-            self.__entry_katakunci = ttk.Entry(self.__frame_spesifik)
+            self.__entry_katakunci = tema.isian(self.__frame_spesifik)
             self.__entry_katakunci.grid(
-                row=1, column=1, columnspan=3, sticky="ew", padx=(4, 0), pady=2
+                row=1, column=1, columnspan=3, sticky="ew", padx=(6, 0), pady=3
             )
-            ttk.Label(
+            tema.label(
                 self.__frame_spesifik,
-                text="Format: kata:bobot dipisah koma (contoh: enkapsulasi:0.6, setter:0.4). Bobot default 1.0.",
-                foreground="#475569",
-            ).grid(row=2, column=1, columnspan=3, sticky="w")
+                "Format: kata:bobot dipisah koma (contoh: enkapsulasi:0.6, setter:0.4). Bobot default 1.0.",
+                True,
+                font=tema.font(11),
+            ).grid(row=2, column=1, columnspan=3, sticky="w", padx=(6, 0))
 
     def refresh(self) -> None:
         id_sebelumnya = self.__deck_aktif.deck_id if self.__deck_aktif else None
@@ -250,9 +240,14 @@ class TabDeck(ttk.Frame):
             self.__tree_deck.delete(item)
 
         for deck in self.__daftar_deck:
+            induk = f"mk::{deck.mata_kuliah}"
+            if not self.__tree_deck.exists(induk):
+                self.__tree_deck.insert(
+                    "", "end", iid=induk, text=deck.mata_kuliah, open=True, tags=("mk",)
+                )
             due = sum(1 for k in deck if k.is_jatuh_tempo())
             self.__tree_deck.insert(
-                "", "end", iid=deck.deck_id, values=(deck.nama, len(deck), due)
+                induk, "end", iid=deck.deck_id, text=deck.nama, values=(len(deck), due)
             )
 
         target_id = id_sebelumnya
@@ -268,7 +263,7 @@ class TabDeck(ttk.Frame):
 
     def _saat_pilih_deck(self, _event: tk.Event) -> None:
         pilihan = self.__tree_deck.selection()
-        if pilihan:
+        if pilihan and not pilihan[0].startswith("mk::"):
             self._tampilkan_kartu_deck(pilihan[0])
 
     def _tampilkan_kartu_deck(self, deck_id: str) -> None:
@@ -301,28 +296,42 @@ class TabDeck(ttk.Frame):
             self.__tree_kartu.delete(item)
         self.__lbl_info_deck.configure(text="Belum ada deck yang dipilih.")
 
-    def _buka_dialog_deck(self) -> None:
-        dialog = tk.Toplevel(self)
+    def buka_dialog_deck(self) -> None:
+        dialog = ctk.CTkToplevel(self)
         dialog.title("Buat Deck Baru")
         dialog.resizable(False, False)
+        dialog.configure(fg_color=tema.LATAR)
         dialog.transient(self.winfo_toplevel())
-        dialog.grab_set()
+        induk = self.winfo_toplevel()
+        dialog.geometry(f"+{induk.winfo_rootx() + 360}+{induk.winfo_rooty() + 220}")
+        # grab_set langsung gagal di Linux selama jendela belum tampil
+        dialog.after(150, dialog.grab_set)
 
-        frame = ttk.Frame(dialog, padding=14)
-        frame.pack(fill="both", expand=True)
+        frame = ctk.CTkFrame(dialog, fg_color="transparent")
+        frame.pack(fill="both", expand=True, padx=20, pady=16)
 
-        ttk.Label(frame, text="Nama Deck:").grid(row=0, column=0, sticky="w", pady=4)
-        ent_nama = ttk.Entry(frame, width=34)
-        ent_nama.grid(row=0, column=1, pady=4, padx=(8, 0))
-        ent_nama.focus_set()
+        tema.label(frame, "Mata Kuliah").grid(row=0, column=0, sticky="w", pady=6)
+        combo_mk = tema.pilihan(frame, self.__repo.daftar_mata_kuliah(), width=280, state="normal")
+        combo_mk.set(self.__deck_aktif.mata_kuliah if self.__deck_aktif else "")
+        combo_mk.grid(row=0, column=1, pady=6, padx=(10, 0))
+        tema.label(frame, "Pilih yang ada atau ketik mata kuliah baru.", True, font=tema.font(11)).grid(
+            row=1, column=1, sticky="w", padx=(10, 0)
+        )
 
-        ttk.Label(frame, text="Deskripsi:").grid(row=1, column=0, sticky="w", pady=4)
-        ent_desk = ttk.Entry(frame, width=34)
-        ent_desk.grid(row=1, column=1, pady=4, padx=(8, 0))
+        tema.label(frame, "Nama Deck").grid(row=2, column=0, sticky="w", pady=6)
+        ent_nama = tema.isian(frame, width=280, placeholder_text="contoh: Bab 3 Inheritance")
+        ent_nama.grid(row=2, column=1, pady=6, padx=(10, 0))
+        ent_nama.after(200, ent_nama.focus_set)
+
+        tema.label(frame, "Deskripsi").grid(row=3, column=0, sticky="w", pady=6)
+        ent_desk = tema.isian(frame, width=280)
+        ent_desk.grid(row=3, column=1, pady=6, padx=(10, 0))
 
         def simpan() -> None:
             try:
-                deck_baru = Deck(nama=ent_nama.get(), deskripsi=ent_desk.get())
+                deck_baru = Deck(
+                    nama=ent_nama.get(), deskripsi=ent_desk.get(), mata_kuliah=combo_mk.get()
+                )
                 self.__repo.simpan_deck(deck_baru)
                 catat_log_aktivitas(f"GUI: Membuat deck baru '{deck_baru.nama}'.")
                 self.__deck_aktif = deck_baru
@@ -331,10 +340,10 @@ class TabDeck(ttk.Frame):
             except (BagBugBagError, ValueError) as err:
                 messagebox.showerror("Gagal Membuat Deck", str(err), parent=dialog)
 
-        bar = ttk.Frame(frame)
-        bar.grid(row=2, column=0, columnspan=2, sticky="e", pady=(10, 0))
-        ttk.Button(bar, text="Batal", command=dialog.destroy).pack(side="left", padx=(0, 6))
-        ttk.Button(bar, text="Simpan", command=simpan).pack(side="left")
+        bar = ctk.CTkFrame(frame, fg_color="transparent")
+        bar.grid(row=4, column=0, columnspan=2, sticky="e", pady=(12, 0))
+        tema.tombol(bar, "Batal", dialog.destroy, "sekunder", width=90).pack(side="left", padx=(0, 8))
+        tema.tombol(bar, "Simpan", simpan, "utama", width=90).pack(side="left")
 
     def _hapus_deck(self) -> None:
         if self.__deck_aktif is None:
@@ -375,12 +384,12 @@ class TabDeck(ttk.Frame):
             messagebox.showwarning("Peringatan", "Buat atau pilih Deck terlebih dahulu.")
             return
 
-        tipe = self.__var_tipe.get()
+        tipe = self.__combo_tipe.get()
         teks = self.__entry_teks.get()
         topik = self.__entry_topik.get().strip() or "Umum"
 
         try:
-            kesulitan = int(self.__var_kesulitan.get())
+            kesulitan = int(self.__combo_kesulitan.get())
             if tipe == "Pilihan Ganda":
                 opsi = {
                     label: ent.get().strip()
@@ -390,14 +399,14 @@ class TabDeck(ttk.Frame):
                 soal = MultipleChoice(
                     teks=teks,
                     opsi=opsi,
-                    kunci_jawaban=self.__var_kunci_pg.get(),
+                    kunci_jawaban=self.__combo_kunci_pg.get(),
                     topik=topik,
                     tingkat_kesulitan=kesulitan,
                 )
             elif tipe == "Benar/Salah":
                 soal = TrueFalse(
                     teks=teks,
-                    kunci_jawaban=bool(self.__var_kunci_tf.get()),
+                    kunci_jawaban=self.__var_kunci_tf.get() == "Benar",
                     topik=topik,
                     tingkat_kesulitan=kesulitan,
                 )
@@ -450,7 +459,12 @@ class TabDeck(ttk.Frame):
             return
         try:
             deck = impor_deck_json(path)
-            self.__repo.simpan_deck(deck)
+            try:
+                self.__repo.simpan_deck(deck)
+            except DatabaseError:
+                # ID di file sudah dipakai akun lain: simpan sebagai salinan ber-ID baru
+                deck = deck.salin_dengan_id_baru()
+                self.__repo.simpan_deck(deck)
             catat_log_aktivitas(f"GUI: Mengimpor deck '{deck.nama}' dari {path}.")
             self.__deck_aktif = deck
             self.__on_data_changed()

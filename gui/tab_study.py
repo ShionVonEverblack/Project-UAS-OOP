@@ -1,408 +1,540 @@
 from __future__ import annotations
 
+import time
 import tkinter as tk
 from collections.abc import Callable
-from datetime import date, timedelta
-from tkinter import messagebox, ttk
+from tkinter import messagebox
 
-from grader import CombinedGrader, Grader, KeywordGrader, TfidfGrader
-from models import Card, Deck, MultipleChoice, ShortEssay, TrueFalse
-from scheduler import CramScheduler, SM2Scheduler, Scheduler
+import customtkinter as ctk
+
+from gui import tema
+from gui.opsi_latihan import OpsiLatihan
+from models import Card, Deck, HasilJawaban, MultipleChoice, Question, ReviewLog, ShortEssay, TrueFalse
 from services import StudySession
 from storage import Repository
 from utils import catat_log_aktivitas
-from utils.exceptions import BagBugBagError, DeckKosongError
+from utils.exceptions import BagBugBagError
 
 
-class TabStudy(ttk.Frame):
+class TabStudy(ctk.CTkFrame):
+    """Halaman kuis: satu soal per layar, timer, skor, dan umpan balik langsung."""
+
+    LEBAR_KONTEN = 860
+
     def __init__(
         self,
         parent: tk.Misc,
         repository: Repository,
         on_data_changed: Callable[[], None],
+        on_selesai: Callable[[], None] | None = None,
     ) -> None:
-        super().__init__(parent, padding=12)
+        super().__init__(parent, fg_color=tema.LATAR, corner_radius=0)
         self.__repo = repository
         self.__on_data_changed = on_data_changed
+        self.__on_selesai = on_selesai or (lambda: None)
 
-        self.__daftar_deck: list[Deck] = []
+        self.__deck: Deck | None = None
+        self.__opsi = OpsiLatihan()
         self.__sesi: StudySession | None = None
         self.__kartu_aktif: Card | None = None
-        self.__total_antrean_awal: int = 0
-        self.__indeks_kartu: int = 0
+        self.__sudah_dijawab = False
+        self.__rekam_soal: list[tuple[Question, HasilJawaban]] = []
 
-        self.__var_jawaban_pilihan = tk.StringVar()
-        self.__txt_esai: tk.Text | None = None
+        self.__id_timer: str | None = None
+        self.__sisa_detik = 0
+        self.__waktu_mulai = 0.0
+        self.__ikatan_tombol: list[tuple[str, str]] = []
 
-        self._bangun_ui()
-        self.refresh()
+        self.__tombol_opsi: dict[str, ctk.CTkButton] = {}
+        self.__txt_esai: ctk.CTkTextbox | None = None
 
-    def _bangun_ui(self) -> None:
         self.columnconfigure(0, weight=1)
-        self.rowconfigure(2, weight=1)
+        self.rowconfigure(1, weight=1)
+        self._bangun_bar_atas()
+        self.__badan = ctk.CTkScrollableFrame(self, fg_color=tema.LATAR, corner_radius=0)
+        self.__badan.grid(row=1, column=0, sticky="nsew")
+        # kolom tengah selebar LEBAR_KONTEN, kiri-kanan mengisi sisa ruang
+        self.__badan.columnconfigure((0, 2), weight=1)
+        self.__badan.columnconfigure(1, minsize=self.LEBAR_KONTEN)
 
-        # pengaturan deck, jadwal, dan penilai
-        box_cfg = ttk.LabelFrame(self, text="Pengaturan Sesi Belajar", padding=8)
-        box_cfg.grid(row=0, column=0, sticky="ew", pady=(0, 8))
-        box_cfg.columnconfigure(1, weight=1)
+    # ------------------------------------------------------------------ kerangka
 
-        ttk.Label(box_cfg, text="Deck:").grid(row=0, column=0, sticky="w", padx=(0, 6))
-        self.__var_deck = tk.StringVar()
-        self.__combo_deck = ttk.Combobox(
-            box_cfg, textvariable=self.__var_deck, state="readonly", width=34
+    def _bangun_bar_atas(self) -> None:
+        bar = ctk.CTkFrame(self, fg_color=tema.KARTU, corner_radius=0, height=72)
+        bar.grid(row=0, column=0, sticky="ew")
+        bar.grid_propagate(False)
+        bar.columnconfigure(2, weight=1)
+        bar.rowconfigure(0, weight=1)
+
+        tema.tombol(bar, "Keluar", self._konfirmasi_keluar, "sekunder", nama_ikon="x", width=100).grid(
+            row=0, column=0, padx=(22, 16)
         )
-        self.__combo_deck.grid(row=0, column=1, sticky="ew", padx=(0, 12))
+        judul = ctk.CTkFrame(bar, fg_color="transparent")
+        judul.grid(row=0, column=1, sticky="w")
+        self.__lbl_deck = ctk.CTkLabel(judul, text="", font=tema.font(15, True), text_color=tema.TEKS, anchor="w")
+        self.__lbl_deck.pack(anchor="w")
+        self.__lbl_mode = ctk.CTkLabel(judul, text="", font=tema.font(12), text_color=tema.REDUP, anchor="w")
+        self.__lbl_mode.pack(anchor="w")
 
-        ttk.Label(box_cfg, text="Jadwal:").grid(row=0, column=2, sticky="w", padx=(0, 6))
-        self.__var_mode = tk.StringVar(value="SM-2 Standar")
-        combo_mode = ttk.Combobox(
-            box_cfg,
-            textvariable=self.__var_mode,
-            values=("SM-2 Standar", "Cram Mode"),
-            state="readonly",
-            width=15,
+        tengah = ctk.CTkFrame(bar, fg_color="transparent")
+        tengah.grid(row=0, column=2, sticky="ew", padx=28)
+        tengah.columnconfigure(0, weight=1)
+        self.__lbl_nomor = ctk.CTkLabel(tengah, text="", font=tema.font(12, True), text_color=tema.REDUP)
+        self.__lbl_nomor.grid(row=0, column=0, sticky="w")
+        self.__bar_progres = ctk.CTkProgressBar(tengah, height=10, progress_color=tema.EMAS, fg_color="#E2E8F0")
+        self.__bar_progres.set(0)
+        self.__bar_progres.grid(row=1, column=0, sticky="ew", pady=(2, 0))
+
+        self.__lbl_timer = tema.lencana(bar, "00:00", tema.NAVY, tema.NAVY_MUDA, "clock")
+        self.__lbl_timer.configure(font=tema.font(14, True), height=34)
+        self.__lbl_timer.grid(row=0, column=3, padx=(0, 10))
+        self.__lbl_skor = tema.lencana(bar, "0 benar", tema.HIJAU, tema.HIJAU_MUDA, "trophy")
+        self.__lbl_skor.configure(font=tema.font(14, True), height=34)
+        self.__lbl_skor.grid(row=0, column=4, padx=(0, 22))
+
+    def _kosongkan_badan(self) -> ctk.CTkFrame:
+        for widget in self.__badan.winfo_children():
+            widget.destroy()
+        self.__tombol_opsi = {}
+        self.__txt_esai = None
+        konten = ctk.CTkFrame(self.__badan, fg_color="transparent")
+        konten.grid(row=0, column=1, sticky="ew", pady=26)
+        return konten
+
+    # ------------------------------------------------------------------ alur sesi
+
+    def mulai(self, deck: Deck, opsi: OpsiLatihan) -> None:
+        self.__deck = deck
+        self.__opsi = opsi
+        self.__rekam_soal = []
+        self.__lbl_deck.configure(text=deck.nama)
+        teks_waktu = (
+            f"{opsi.batas_waktu_detik} detik per soal" if opsi.batas_waktu_detik else "tanpa batas waktu"
         )
-        combo_mode.grid(row=0, column=3, padx=(0, 10))
-        combo_mode.bind("<<ComboboxSelected>>", self._toggle_tanggal_ujian)
-
-        ttk.Label(box_cfg, text="Tgl Ujian:").grid(row=0, column=4, sticky="w", padx=(0, 4))
-        self.__entry_tgl_ujian = ttk.Entry(box_cfg, width=12)
-        self.__entry_tgl_ujian.insert(0, (date.today() + timedelta(days=7)).isoformat())
-        self.__entry_tgl_ujian.configure(state="disabled")
-        self.__entry_tgl_ujian.grid(row=0, column=5, padx=(0, 12))
-
-        ttk.Label(box_cfg, text="Penilai Esai:").grid(row=1, column=0, sticky="w", pady=(6, 0))
-        self.__var_grader = tk.StringVar(value="Combined (Rubrik + TF-IDF)")
-        ttk.Combobox(
-            box_cfg,
-            textvariable=self.__var_grader,
-            values=(
-                "Combined (Rubrik + TF-IDF)",
-                "Keyword Only",
-                "TF-IDF Only",
-            ),
-            state="readonly",
-            width=28,
-        ).grid(row=1, column=1, sticky="w", pady=(6, 0))
-
-        bar_aksi_sesi = ttk.Frame(box_cfg)
-        bar_aksi_sesi.grid(row=1, column=2, columnspan=4, sticky="e", pady=(6, 0))
-        self.__btn_mulai = ttk.Button(
-            bar_aksi_sesi, text="Mulai Sesi Belajar", command=self._mulai_sesi
-        )
-        self.__btn_mulai.pack(side="left", padx=(0, 6))
-        self.__btn_akhiri = ttk.Button(
-            bar_aksi_sesi,
-            text="Akhiri Sesi",
-            command=self._akhiri_sesi,
-            state="disabled",
-        )
-        self.__btn_akhiri.pack(side="left")
-
-        # progress bar sesi
-        bar_prog = ttk.Frame(self)
-        bar_prog.grid(row=1, column=0, sticky="ew", pady=(0, 8))
-        bar_prog.columnconfigure(1, weight=1)
-
-        self.__lbl_progres = ttk.Label(
-            bar_prog,
-            text="Belum ada sesi aktif. Pilih Deck lalu klik 'Mulai Sesi Belajar'.",
-        )
-        self.__lbl_progres.grid(row=0, column=0, sticky="w", padx=(0, 12))
-        self.__progress_bar = ttk.Progressbar(bar_prog, mode="determinate", maximum=100)
-        self.__progress_bar.grid(row=0, column=1, sticky="ew")
-
-        # area soal dan input jawaban
-        box_soal = ttk.LabelFrame(self, text="Kartu Aktif", padding=12)
-        box_soal.grid(row=2, column=0, sticky="nsew", pady=(0, 8))
-        box_soal.columnconfigure(0, weight=1)
-        box_soal.rowconfigure(2, weight=1)
-
-        self.__lbl_meta = ttk.Label(box_soal, text="-", foreground="#475569")
-        self.__lbl_meta.grid(row=0, column=0, sticky="w")
-
-        self.__lbl_teks_soal = ttk.Label(
-            box_soal,
-            text="Soal akan ditampilkan di sini setelah sesi dimulai.",
-            font=("Segoe UI", 12, "bold"),
-            wraplength=880,
-            justify="left",
-        )
-        self.__lbl_teks_soal.grid(row=1, column=0, sticky="w", pady=(6, 10))
-
-        self.__frame_input = ttk.Frame(box_soal)
-        self.__frame_input.grid(row=2, column=0, sticky="nsew")
-        self.__frame_input.columnconfigure(0, weight=1)
-
-        bar_jawab = ttk.Frame(box_soal)
-        bar_jawab.grid(row=3, column=0, sticky="ew", pady=(10, 0))
-        self.__btn_kirim = ttk.Button(
-            bar_jawab, text="Kirim Jawaban", command=self._kirim_jawaban, state="disabled"
-        )
-        self.__btn_kirim.pack(side="left", padx=(0, 8))
-        self.__btn_lanjut = ttk.Button(
-            bar_jawab,
-            text="Soal Berikutnya →",
-            command=self._muat_kartu_berikutnya,
-            state="disabled",
-        )
-        self.__btn_lanjut.pack(side="left")
-
-        # hasil nilai & umpan balik
-        box_fb = ttk.LabelFrame(self, text="Hasil Evaluasi & Umpan Balik Konsep", padding=10)
-        box_fb.grid(row=3, column=0, sticky="ew")
-        box_fb.columnconfigure(0, weight=1)
-
-        self.__lbl_skor = ttk.Label(
-            box_fb,
-            text="Skor: - | Kualitas SM-2: - | Jadwal Ulang: -",
-            font=("Segoe UI", 10, "bold"),
-        )
-        self.__lbl_skor.grid(row=0, column=0, sticky="w")
-
-        self.__lbl_tercakup = ttk.Label(box_fb, text="Konsep tercakup: -", foreground="#187A52")
-        self.__lbl_tercakup.grid(row=1, column=0, sticky="w", pady=(4, 0))
-
-        self.__lbl_hilang = ttk.Label(box_fb, text="Konsep belum disebut: -", foreground="#B93838")
-        self.__lbl_hilang.grid(row=2, column=0, sticky="w", pady=(2, 0))
-
-        self.__lbl_umpan_balik = ttk.Label(
-            box_fb, text="Umpan balik: -", wraplength=880, justify="left"
-        )
-        self.__lbl_umpan_balik.grid(row=3, column=0, sticky="w", pady=(4, 0))
-
-    def _toggle_tanggal_ujian(self, _event: tk.Event | None = None) -> None:
-        if self.__var_mode.get() == "Cram Mode":
-            self.__entry_tgl_ujian.configure(state="normal")
-        else:
-            self.__entry_tgl_ujian.configure(state="disabled")
-
-    def refresh(self) -> None:
-        pilihan_lama = self.__var_deck.get()
-        self.__daftar_deck = self.__repo.muat_semua_deck()
-        label_list = [
-            f"{d.nama} ({sum(1 for k in d if k.is_jatuh_tempo())}/{len(d)} due)"
-            for d in self.__daftar_deck
-        ]
-        self.__combo_deck.configure(values=label_list)
-        if not label_list:
-            self.__var_deck.set("")
-            return
-        if pilihan_lama in label_list:
-            self.__var_deck.set(pilihan_lama)
-        elif not self.__sesi or not self.__sesi.is_aktif:
-            self.__var_deck.set(label_list[0])
-
-    def _buat_scheduler(self) -> Scheduler:
-        if self.__var_mode.get() == "Cram Mode":
-            tgl_str = self.__entry_tgl_ujian.get().strip()
-            try:
-                tgl_ujian = date.fromisoformat(tgl_str)
-            except ValueError as err:
-                raise ValueError(
-                    "Format tanggal ujian harus YYYY-MM-DD (contoh: 2026-12-20)."
-                ) from err
-            return CramScheduler(tanggal_ujian=tgl_ujian, target_tinjauan=3)
-        return SM2Scheduler()
-
-    def _buat_grader(self, deck: Deck) -> Grader:
-        korpus = [
-            k.question.rubrik.jawaban_acuan
-            for k in deck
-            if isinstance(k.question, ShortEssay)
-        ]
-        pilihan = self.__var_grader.get()
-        if pilihan == "Keyword Only":
-            return KeywordGrader()
-        if pilihan == "TF-IDF Only":
-            return TfidfGrader(korpus_dek=korpus)
-        return CombinedGrader(
-            bobot_kata_kunci=0.6,
-            bobot_tfidf=0.4,
-            tfidf_grader=TfidfGrader(korpus_dek=korpus),
-        )
-
-    def _mulai_sesi(self) -> None:
-        idx = self.__combo_deck.current()
-        if idx < 0 or idx >= len(self.__daftar_deck):
-            messagebox.showwarning("Peringatan", "Pilih Deck terlebih dahulu.")
-            return
-
-        deck = self.__repo.muat_deck(self.__daftar_deck[idx].deck_id)
-        if deck is None:
-            messagebox.showerror("Error", "Deck tidak ditemukan di database.")
-            return
+        self.__lbl_mode.configure(text=f"{deck.mata_kuliah}  ·  {opsi.mode}  ·  {teks_waktu}")
 
         try:
-            scheduler = self._buat_scheduler()
-            grader = self._buat_grader(deck)
-            self.__sesi = StudySession(deck=deck, scheduler=scheduler, grader=grader)
+            self.__sesi = StudySession(
+                deck=deck,
+                scheduler=opsi.buat_scheduler(),
+                grader=opsi.buat_grader(deck),
+                acak=opsi.acak,
+                semua_kartu=opsi.semua_kartu,
+            )
             antrean = self.__sesi.mulai()
-        except DeckKosongError as err:
-            messagebox.showwarning("Deck Kosong", str(err))
-            return
         except (BagBugBagError, ValueError) as err:
-            messagebox.showerror("Gagal Memulai Sesi", str(err))
+            self._tampilkan_kosong(str(err))
             return
 
         if not antrean:
-            messagebox.showinfo(
-                "Semua Terjadwal",
-                f"Tidak ada kartu yang jatuh tempo hari ini pada deck '{deck.nama}'.",
+            self._tampilkan_kosong(
+                "Tidak ada kartu yang jatuh tempo hari ini. Coba mode Latihan Acak untuk berlatih bebas."
             )
-            self.__sesi = None
             return
 
-        self.__total_antrean_awal = len(antrean)
-        self.__indeks_kartu = 0
-        self.__btn_akhiri.configure(state="normal")
-        self._reset_panel_umpan_balik()
-        self._muat_kartu_berikutnya()
+        self.__waktu_mulai = time.monotonic()
+        self._pasang_tombol_keyboard()
+        self._tampilkan_soal()
 
-    def _muat_kartu_berikutnya(self) -> None:
-        if self.__sesi is None:
+    def _tampilkan_kosong(self, pesan: str) -> None:
+        konten = self._kosongkan_badan()
+        kartu = tema.kartu(konten, width=self.LEBAR_KONTEN)
+        kartu.pack(fill="x")
+        ctk.CTkLabel(
+            kartu, text="", image=tema.ikon("calendar-event", tema.NAVY, 34),
+            fg_color=tema.NAVY_MUDA, corner_radius=20, width=72, height=72,
+        ).pack(pady=(36, 12))
+        ctk.CTkLabel(kartu, text="Belum ada soal untuk sesi ini", font=tema.font(18, True), text_color=tema.TEKS).pack()
+        ctk.CTkLabel(
+            kartu, text=pesan, font=tema.font(13), text_color=tema.REDUP, wraplength=600
+        ).pack(pady=(4, 20))
+        tema.tombol(kartu, "Kembali", self.__on_selesai, "utama", nama_ikon="arrow-left", width=150).pack(pady=(0, 32))
+
+    def _tampilkan_soal(self) -> None:
+        assert self.__sesi is not None
+        kartu_soal = self.__sesi.kartu_berikutnya()
+        if kartu_soal is None:
+            self._tampilkan_rekap()
             return
 
-        kartu = self.__sesi.kartu_berikutnya()
-        if kartu is None:
-            self._akhiri_sesi()
-            return
+        self.__kartu_aktif = kartu_soal
+        self.__sudah_dijawab = False
+        soal = kartu_soal.question
+        nomor, total = self.__sesi.nomor_soal, self.__sesi.total_soal
+        self.__lbl_nomor.configure(text=f"Soal {nomor} dari {total}")
+        self.__bar_progres.set((nomor - 1) / total)
 
-        self.__kartu_aktif = kartu
-        self.__indeks_kartu += 1
-        persen = ((self.__indeks_kartu - 1) / max(1, self.__total_antrean_awal)) * 100
-        self.__progress_bar["value"] = persen
-        self.__lbl_progres.configure(
-            text=(
-                f"Kartu {self.__indeks_kartu} dari {self.__total_antrean_awal} | "
-                f"ID: {kartu.card_id} | EF: {kartu.ease_factor:.2f} | "
-                f"Rasio Salah: {kartu.tingkat_kesalahan * 100:.0f}%"
-            )
-        )
+        konten = self._kosongkan_badan()
+        kartu = tema.kartu(konten, width=self.LEBAR_KONTEN)
+        kartu.pack(fill="x")
 
-        soal = kartu.question
-        self.__lbl_meta.configure(
-            text=(
-                f"Tipe: {soal.tipe().upper()}  •  Topik: {soal.topik}  •  "
-                f"Kesulitan: {soal.tingkat_kesulitan}/5"
-            )
-        )
-        self.__lbl_teks_soal.configure(text=soal.teks)
+        lencana = ctk.CTkFrame(kartu, fg_color="transparent")
+        lencana.pack(fill="x", padx=32, pady=(28, 0))
+        nama_tipe = {"multiple_choice": "Pilihan Ganda", "true_false": "Benar / Salah", "short_essay": "Esai Singkat"}
+        tema.lencana(lencana, nama_tipe.get(soal.tipe(), soal.tipe()), tema.NAVY, tema.NAVY_MUDA).pack(side="left")
+        tema.lencana(lencana, soal.topik, "#7C3AED", "#F1EAFE").pack(side="left", padx=6)
+        tema.lencana(lencana, "Kesulitan " + "●" * soal.tingkat_kesulitan + "○" * (5 - soal.tingkat_kesulitan),
+                     "#B7791F", tema.EMAS_MUDA).pack(side="left")
 
-        self._render_input_soal(soal)
-        self._reset_panel_umpan_balik()
-        self.__btn_kirim.configure(state="normal")
-        self.__btn_lanjut.configure(state="disabled")
+        ctk.CTkLabel(
+            kartu, text=soal.teks, font=tema.font(21, True), text_color=tema.TEKS,
+            wraplength=self.LEBAR_KONTEN - 70, justify="left", anchor="w",
+        ).pack(fill="x", padx=32, pady=(18, 18))
 
-    def _render_input_soal(self, soal: object) -> None:
-        for widget in self.__frame_input.winfo_children():
-            widget.destroy()
+        self.__area_jawab = ctk.CTkFrame(kartu, fg_color="transparent")
+        self.__area_jawab.pack(fill="x", padx=32, pady=(0, 10))
+        self._render_input(soal)
 
-        self.__txt_esai = None
-        self.__var_jawaban_pilihan.set("")
+        self.__area_umpan = ctk.CTkFrame(kartu, fg_color="transparent")
+        self.__area_umpan.pack(fill="x", padx=32, pady=(0, 28))
 
+        self._mulai_timer()
+
+    def _render_input(self, soal: Question) -> None:
         if isinstance(soal, MultipleChoice):
             for label, isi in soal.opsi.items():
-                ttk.Radiobutton(
-                    self.__frame_input,
-                    text=f"{label}. {isi}",
-                    variable=self.__var_jawaban_pilihan,
-                    value=label,
-                ).pack(anchor="w", pady=3)
+                btn = ctk.CTkButton(
+                    self.__area_jawab,
+                    text=f"   {label}.   {isi}",
+                    anchor="w",
+                    height=54,
+                    corner_radius=12,
+                    border_width=2,
+                    border_color=tema.GARIS,
+                    fg_color=tema.KARTU,
+                    hover_color=tema.NAVY_MUDA,
+                    text_color=tema.TEKS,
+                    text_color_disabled=tema.TEKS,
+                    font=tema.font(15),
+                    command=lambda l=label: self._kirim(l),
+                )
+                btn.pack(fill="x", pady=5)
+                self.__tombol_opsi[label] = btn
+            tema.label(self.__area_jawab, "Klik jawaban atau tekan huruf A-D di keyboard.", True,
+                       font=tema.font(11)).pack(anchor="w", pady=(4, 0))
         elif isinstance(soal, TrueFalse):
-            for teks_opsi in ("Benar", "Salah"):
-                ttk.Radiobutton(
-                    self.__frame_input,
-                    text=teks_opsi,
-                    variable=self.__var_jawaban_pilihan,
-                    value=teks_opsi,
-                ).pack(anchor="w", pady=3)
+            baris = ctk.CTkFrame(self.__area_jawab, fg_color="transparent")
+            baris.pack(fill="x")
+            baris.columnconfigure((0, 1), weight=1, uniform="tf")
+            for kolom, (teks, nama_ikon) in enumerate((("Benar", "check"), ("Salah", "x"))):
+                btn = ctk.CTkButton(
+                    baris, text=f"  {teks}", image=tema.ikon(nama_ikon, tema.NAVY, 24), compound="left",
+                    height=72, corner_radius=12, border_width=2, border_color=tema.GARIS,
+                    fg_color=tema.KARTU, hover_color=tema.NAVY_MUDA, text_color=tema.TEKS,
+                    text_color_disabled=tema.TEKS, font=tema.font(17, True),
+                    command=lambda t=teks: self._kirim(t),
+                )
+                btn.grid(row=0, column=kolom, sticky="ew", padx=(0 if kolom == 0 else 6, 6 if kolom == 0 else 0))
+                self.__tombol_opsi[teks] = btn
         elif isinstance(soal, ShortEssay):
-            ttk.Label(
-                self.__frame_input,
-                text="Tulis jawaban esai singkat Anda di bawah ini:",
-            ).pack(anchor="w", pady=(0, 4))
-            self.__txt_esai = tk.Text(
-                self.__frame_input, height=5, wrap="word", font=("Segoe UI", 10)
+            self.__txt_esai = ctk.CTkTextbox(
+                self.__area_jawab, height=140, wrap="word", corner_radius=12, border_width=2,
+                border_color=tema.GARIS, fg_color="#FFFFFF", text_color=tema.TEKS, font=tema.font(15),
             )
-            self.__txt_esai.pack(fill="both", expand=True)
+            self.__txt_esai.pack(fill="x")
             self.__txt_esai.focus_set()
-
-    def _ambil_jawaban_input(self) -> str:
-        if self.__txt_esai is not None:
-            return self.__txt_esai.get("1.0", "end").strip()
-        return self.__var_jawaban_pilihan.get().strip()
-
-    def _kirim_jawaban(self) -> None:
-        if self.__sesi is None or self.__kartu_aktif is None:
-            return
-
-        jawaban = self._ambil_jawaban_input()
-        try:
-            hasil, log = self.__sesi.jawab(jawaban)
-            self.__repo.simpan_kartu(self.__sesi.deck.deck_id, self.__kartu_aktif)
-            self.__repo.simpan_review_log(self.__sesi.deck.deck_id, log)
-        except BagBugBagError as err:
-            # jangan lanjut ke soal berikutnya kalau input salah
-            messagebox.showwarning("Jawaban Tidak Valid", str(err))
-            return
-
-        status = "BENAR" if hasil.benar else "PERLU PENGULANGAN"
-        self.__lbl_skor.configure(
-            text=(
-                f"Status: {status} | Skor: {hasil.skor:.1f}/100 | "
-                f"Kualitas SM-2: {log.kualitas}/5 | "
-                f"Jadwal Ulang: {log.interval_baru} hari "
-                f"(Due: {self.__kartu_aktif.due_date.isoformat()}, EF: {log.ease_factor_baru:.2f})"
+            bawah = ctk.CTkFrame(self.__area_jawab, fg_color="transparent")
+            bawah.pack(fill="x", pady=(10, 0))
+            tema.label(bawah, "Tulis dengan kalimatmu sendiri. Ctrl+Enter untuk mengirim.", True,
+                       font=tema.font(11)).pack(side="left")
+            self.__btn_kirim_esai = tema.tombol(
+                bawah, "Kirim Jawaban", lambda: self._kirim(None), "utama", nama_ikon="check", width=170, height=42
             )
-        )
-        tercakup = ", ".join(hasil.konsep_tercakup) if hasil.konsep_tercakup else "-"
-        hilang = ", ".join(hasil.konsep_hilang) if hasil.konsep_hilang else "Tidak ada"
-        self.__lbl_tercakup.configure(text=f"Konsep tercakup: {tercakup}")
-        self.__lbl_hilang.configure(text=f"Konsep belum disebut: {hilang}")
-        self.__lbl_umpan_balik.configure(text=f"Umpan balik: {hasil.umpan_balik}")
+            self.__btn_kirim_esai.pack(side="right")
 
-        self.__progress_bar["value"] = (
-            self.__indeks_kartu / max(1, self.__total_antrean_awal)
-        ) * 100
-        self.__btn_kirim.configure(state="disabled")
-        self.__btn_lanjut.configure(
-            state="normal",
-            text="Soal Berikutnya →"
-            if self.__sesi.kartu_berikutnya() is not None
-            else "Lihat Rekap Sesi ✓",
-        )
+    def _kirim(self, jawaban: str | None) -> None:
+        if self.__sesi is None or self.__kartu_aktif is None or self.__sudah_dijawab:
+            return
+        if jawaban is None and self.__txt_esai is not None:
+            jawaban = self.__txt_esai.get("1.0", "end").strip()
+        try:
+            hasil, log = self.__sesi.jawab(jawaban or "")
+        except BagBugBagError as err:
+            # jawaban tidak valid (mis. esai kosong): kartu tetap aktif dan timer berjalan
+            self._tampilkan_peringatan(str(err))
+            return
+        self._setelah_dinilai(hasil, log, jawaban)
+
+    def _waktu_habis(self) -> None:
+        if self.__sesi is None or self.__sudah_dijawab:
+            return
+        hasil, log = self.__sesi.waktu_habis()
+        self._setelah_dinilai(hasil, log, None)
+
+    def _setelah_dinilai(self, hasil: HasilJawaban, log: ReviewLog, jawaban: str | None) -> None:
+        assert self.__sesi is not None and self.__kartu_aktif is not None and self.__deck is not None
+        self.__sudah_dijawab = True
+        self._hentikan_timer()
+        kartu = self.__kartu_aktif
+        try:
+            self.__repo.simpan_kartu(self.__deck.deck_id, kartu)
+            self.__repo.simpan_review_log(self.__deck.deck_id, log)
+        except BagBugBagError as err:
+            messagebox.showerror("Gagal Menyimpan", str(err))
+        self.__rekam_soal.append((kartu.question, hasil))
         self.__on_data_changed()
 
-    def _akhiri_sesi(self) -> None:
-        if self.__sesi is None:
-            return
+        benar = sum(1 for _, h in self.__rekam_soal if h.benar)
+        self.__lbl_skor.configure(text=f" {benar} benar")
+        self.__bar_progres.set(len(self.__rekam_soal) / self.__sesi.total_soal)
+        self._warnai_pilihan(kartu.question, jawaban)
+        self._tampilkan_umpan_balik(kartu, hasil, log)
 
+    def _warnai_pilihan(self, soal: Question, jawaban: str | None) -> None:
+        if isinstance(soal, MultipleChoice):
+            kunci = soal.kunci_jawaban
+        elif isinstance(soal, TrueFalse):
+            kunci = "Benar" if soal.kunci_jawaban else "Salah"
+        else:
+            if self.__txt_esai is not None:
+                self.__txt_esai.configure(state="disabled")
+                self.__btn_kirim_esai.configure(state="disabled")
+            return
+        for label, btn in self.__tombol_opsi.items():
+            if label == kunci:
+                btn.configure(fg_color=tema.HIJAU_MUDA, border_color=tema.HIJAU)
+            elif label == jawaban:
+                btn.configure(fg_color=tema.MERAH_MUDA, border_color=tema.MERAH)
+            btn.configure(state="disabled")
+
+    def _tampilkan_umpan_balik(self, kartu: Card, hasil: HasilJawaban, log: ReviewLog) -> None:
+        for widget in self.__area_umpan.winfo_children():
+            widget.destroy()
+        soal = kartu.question
+        warna, latar, nama_ikon = (
+            (tema.HIJAU, tema.HIJAU_MUDA, "check") if hasil.benar else (tema.MERAH, tema.MERAH_MUDA, "x")
+        )
+        if log.kualitas == 0 and hasil.skor == 0 and "Waktu habis" in hasil.umpan_balik:
+            judul = "Waktu habis!"
+        else:
+            judul = "Jawaban kamu benar!" if hasil.benar else "Jawaban kamu belum tepat"
+
+        panel = ctk.CTkFrame(self.__area_umpan, fg_color=latar, corner_radius=12, border_width=1, border_color=warna)
+        panel.pack(fill="x", pady=(8, 0))
+        atas = ctk.CTkFrame(panel, fg_color="transparent")
+        atas.pack(fill="x", padx=18, pady=(14, 4))
+        ctk.CTkLabel(
+            atas, text="", image=tema.ikon(nama_ikon, "#FFFFFF", 20), fg_color=warna,
+            corner_radius=16, width=32, height=32,
+        ).pack(side="left")
+        ctk.CTkLabel(atas, text=judul, font=tema.font(17, True), text_color=warna).pack(side="left", padx=10)
+        ctk.CTkLabel(atas, text=f"Skor {hasil.skor:.0f}/100", font=tema.font(15, True), text_color=warna).pack(side="right")
+
+        baris_detail: list[str] = []
+        if isinstance(soal, MultipleChoice) and not hasil.benar:
+            baris_detail.append(f"Jawaban yang benar: {soal.kunci_jawaban}. {soal.opsi[soal.kunci_jawaban]}")
+        elif isinstance(soal, TrueFalse) and not hasil.benar:
+            baris_detail.append(f"Pernyataan ini {'BENAR' if soal.kunci_jawaban else 'SALAH'}.")
+        elif isinstance(soal, ShortEssay):
+            if hasil.konsep_tercakup:
+                baris_detail.append("Konsep yang sudah kamu sebut: " + ", ".join(hasil.konsep_tercakup))
+            if hasil.konsep_hilang:
+                baris_detail.append("Konsep yang belum disebut: " + ", ".join(hasil.konsep_hilang))
+            baris_detail.append("Contoh jawaban: " + soal.rubrik.jawaban_acuan)
+        if hasil.umpan_balik and not isinstance(soal, (MultipleChoice, TrueFalse)):
+            baris_detail.append(hasil.umpan_balik)
+        elif "Waktu habis" in hasil.umpan_balik:
+            baris_detail.append(hasil.umpan_balik)
+
+        for teks in baris_detail:
+            ctk.CTkLabel(
+                panel, text=teks, font=tema.font(13), text_color=tema.TEKS, anchor="w",
+                justify="left", wraplength=self.LEBAR_KONTEN - 120,
+            ).pack(fill="x", padx=60, pady=1)
+
+        hari = log.interval_baru
+        jadwal = "besok" if hari == 1 else f"{hari} hari lagi"
+        ctk.CTkLabel(
+            panel, text=f"Rekomendasi: kartu ini akan muncul lagi {jadwal} ({kartu.due_date.strftime('%d-%m-%Y')}).",
+            font=tema.font(12), text_color=tema.REDUP, anchor="w",
+        ).pack(fill="x", padx=60, pady=(4, 14))
+
+        terakhir = self.__sesi is not None and self.__sesi.kartu_berikutnya() is None
+        tema.tombol(
+            self.__area_umpan,
+            "Lihat Hasil" if terakhir else "Soal Berikutnya",
+            self._tampilkan_soal,
+            "utama",
+            nama_ikon="trophy" if terakhir else "player-play",
+            width=200,
+            height=44,
+        ).pack(anchor="e", pady=(14, 0))
+        self.after(50, lambda: self.__badan._parent_canvas.yview_moveto(1.0))
+
+    def _tampilkan_peringatan(self, pesan: str) -> None:
+        for widget in self.__area_umpan.winfo_children():
+            widget.destroy()
+        ctk.CTkLabel(
+            self.__area_umpan, text=pesan, font=tema.font(12, True), text_color=tema.MERAH, anchor="w",
+        ).pack(fill="x", pady=(6, 0))
+
+    # ------------------------------------------------------------------ timer
+
+    def _mulai_timer(self) -> None:
+        self._hentikan_timer()
+        self.__sisa_detik = self.__opsi.batas_waktu_detik
+        self._detak()
+
+    def _detak(self) -> None:
+        if self.__opsi.batas_waktu_detik:
+            menit, detik = divmod(max(self.__sisa_detik, 0), 60)
+            kritis = self.__sisa_detik <= 10
+            self.__lbl_timer.configure(
+                text=f" {menit:02d}:{detik:02d}",
+                text_color=tema.MERAH if kritis else tema.NAVY,
+                fg_color=tema.MERAH_MUDA if kritis else tema.NAVY_MUDA,
+                image=tema.ikon("clock", tema.MERAH if kritis else tema.NAVY, 14),
+            )
+            if self.__sisa_detik <= 0:
+                self.__id_timer = None
+                self._waktu_habis()
+                return
+            self.__sisa_detik -= 1
+        else:
+            menit, detik = divmod(int(time.monotonic() - self.__waktu_mulai), 60)
+            self.__lbl_timer.configure(text=f" {menit:02d}:{detik:02d}")
+        self.__id_timer = self.after(1000, self._detak)
+
+    def _hentikan_timer(self) -> None:
+        if self.__id_timer is not None:
+            self.after_cancel(self.__id_timer)
+            self.__id_timer = None
+
+    # ------------------------------------------------------------------ rekap
+
+    def _tampilkan_rekap(self) -> None:
+        assert self.__sesi is not None and self.__deck is not None
+        self._hentikan_timer()
+        self._lepas_tombol_keyboard()
         rekap = self.__sesi.selesai()
+        durasi = int(time.monotonic() - self.__waktu_mulai)
         catat_log_aktivitas(
-            f"GUI: Sesi '{rekap['nama_deck']}' selesai — "
+            f"GUI: Sesi '{rekap['nama_deck']}' ({self.__opsi.mode}) selesai — "
             f"{rekap['total_dijawab']} soal, akurasi {rekap['akurasi']}%."
         )
-        messagebox.showinfo(
-            "Rekap Sesi Belajar",
-            (
-                f"Deck: {rekap['nama_deck']}\n"
-                f"Total Dijawab: {rekap['total_dijawab']}\n"
-                f"Total Benar: {rekap['total_benar']}\n"
-                f"Akurasi: {rekap['akurasi']}%\n"
-                f"Rata-rata Skor: {rekap['rata_rata_skor']}"
-            ),
+        self.__lbl_nomor.configure(text="Sesi selesai")
+        menit_total, detik_total = divmod(durasi, 60)
+        self.__lbl_timer.configure(
+            text=f" {menit_total:02d}:{detik_total:02d}", text_color=tema.NAVY,
+            fg_color=tema.NAVY_MUDA, image=tema.ikon("clock", tema.NAVY, 14),
         )
-        self.__sesi = None
-        self.__kartu_aktif = None
-        self.__btn_kirim.configure(state="disabled")
-        self.__btn_lanjut.configure(state="disabled", text="Soal Berikutnya →")
-        self.__btn_akhiri.configure(state="disabled")
-        self.__lbl_progres.configure(text="Sesi selesai. Pilih Deck untuk memulai sesi baru.")
-        self.__on_data_changed()
+        self.__bar_progres.set(1)
 
-    def _reset_panel_umpan_balik(self) -> None:
-        self.__lbl_skor.configure(text="Skor: - | Kualitas SM-2: - | Jadwal Ulang: -")
-        self.__lbl_tercakup.configure(text="Konsep tercakup: -")
-        self.__lbl_hilang.configure(text="Konsep belum disebut: -")
-        self.__lbl_umpan_balik.configure(text="Umpan balik: -")
+        akurasi = float(rekap["akurasi"])
+        if akurasi >= 80:
+            judul, warna = "Luar biasa!", tema.HIJAU
+        elif akurasi >= 50:
+            judul, warna = "Bagus, terus berlatih!", "#B7791F"
+        else:
+            judul, warna = "Jangan menyerah!", tema.MERAH
+
+        konten = self._kosongkan_badan()
+        kartu = tema.kartu(konten, width=self.LEBAR_KONTEN)
+        kartu.pack(fill="x")
+        ctk.CTkLabel(
+            kartu, text="", image=tema.ikon("trophy", tema.NAVY, 40), fg_color=tema.EMAS,
+            corner_radius=28, width=84, height=84,
+        ).pack(pady=(32, 10))
+        ctk.CTkLabel(kartu, text=judul, font=tema.font(24, True), text_color=tema.TEKS).pack()
+        ctk.CTkLabel(kartu, text=f"{akurasi:.0f}%", font=tema.font(48, True), text_color=warna).pack()
+        ctk.CTkLabel(kartu, text="jawaban benar", font=tema.font(13), text_color=tema.REDUP).pack()
+
+        baris = ctk.CTkFrame(kartu, fg_color="transparent")
+        baris.pack(pady=(20, 10))
+        menit, detik = divmod(durasi, 60)
+        for nilai, keterangan in (
+            (f"{rekap['total_benar']}/{rekap['total_dijawab']}", "Benar"),
+            (f"{float(rekap['rata_rata_skor']):.0f}", "Rata-rata skor"),
+            (f"{menit:02d}:{detik:02d}", "Durasi"),
+        ):
+            kotak = ctk.CTkFrame(baris, fg_color=tema.LATAR, corner_radius=12, width=170, height=78)
+            kotak.pack(side="left", padx=6)
+            kotak.pack_propagate(False)
+            ctk.CTkLabel(kotak, text=nilai, font=tema.font(20, True), text_color=tema.TEKS).pack(pady=(14, 0))
+            ctk.CTkLabel(kotak, text=keterangan, font=tema.font(12), text_color=tema.REDUP).pack()
+
+        daftar = ctk.CTkFrame(kartu, fg_color="transparent")
+        daftar.pack(fill="x", padx=40, pady=(14, 6))
+        tema.label(daftar, "Ringkasan jawaban", font=tema.font(14, True)).pack(anchor="w", pady=(0, 6))
+        for nomor, (soal, hasil) in enumerate(self.__rekam_soal, start=1):
+            baris_soal = ctk.CTkFrame(daftar, fg_color=tema.LATAR, corner_radius=10)
+            baris_soal.pack(fill="x", pady=3)
+            warna_ikon = tema.HIJAU if hasil.benar else tema.MERAH
+            ctk.CTkLabel(
+                baris_soal, text="", image=tema.ikon("check" if hasil.benar else "x", "#FFFFFF", 14),
+                fg_color=warna_ikon, corner_radius=11, width=22, height=22,
+            ).pack(side="left", padx=(12, 10), pady=8)
+            teks_soal = soal.teks if len(soal.teks) <= 85 else soal.teks[:84] + "…"
+            ctk.CTkLabel(baris_soal, text=f"{nomor}. {teks_soal}", font=tema.font(13), text_color=tema.TEKS,
+                         anchor="w").pack(side="left", fill="x", expand=True)
+            ctk.CTkLabel(baris_soal, text=f"{hasil.skor:.0f}", font=tema.font(13, True),
+                         text_color=warna_ikon).pack(side="right", padx=14)
+
+        aksi = ctk.CTkFrame(kartu, fg_color="transparent")
+        aksi.pack(pady=(16, 32))
+        tema.tombol(aksi, "Ulangi Latihan", self._ulangi, "sekunder", nama_ikon="refresh", width=180, height=44).pack(
+            side="left", padx=6
+        )
+        tema.tombol(aksi, "Selesai", self.__on_selesai, "aksen", nama_ikon="check", width=180, height=44).pack(
+            side="left", padx=6
+        )
+
+    def _ulangi(self) -> None:
+        if self.__deck is None:
+            return
+        deck = self.__repo.muat_deck(self.__deck.deck_id)
+        if deck is not None:
+            # ulangi dengan semua soal diacak, karena kartu tadi sudah dijadwalkan ulang
+            opsi = OpsiLatihan(
+                mode=OpsiLatihan.MODE_ACAK if self.__opsi.mode == OpsiLatihan.MODE_TERJADWAL else self.__opsi.mode,
+                batas_waktu_detik=self.__opsi.batas_waktu_detik,
+                penilai=self.__opsi.penilai,
+                tanggal_ujian=self.__opsi.tanggal_ujian,
+            )
+            self.__lbl_skor.configure(text=" 0 benar")
+            self.mulai(deck, opsi)
+
+    # ------------------------------------------------------------------ keyboard & keluar
+
+    def _pasang_tombol_keyboard(self) -> None:
+        self._lepas_tombol_keyboard()
+        akar = self.winfo_toplevel()
+        for urutan, aksi in (
+            ("<Return>", self._tekan_enter),
+            ("<Control-Return>", lambda _e: self._kirim(None)),
+            ("<Key>", self._tekan_huruf),
+        ):
+            self.__ikatan_tombol.append((urutan, akar.bind(urutan, aksi, add="+")))
+
+    def _lepas_tombol_keyboard(self) -> None:
+        akar = self.winfo_toplevel()
+        for urutan, id_ikatan in self.__ikatan_tombol:
+            try:
+                akar.unbind(urutan, id_ikatan)
+            except tk.TclError:
+                pass
+        self.__ikatan_tombol = []
+
+    def _tekan_enter(self, _event: tk.Event) -> None:
+        if self.__sudah_dijawab:
+            self._tampilkan_soal()
+
+    def _tekan_huruf(self, event: tk.Event) -> None:
+        huruf = (event.char or "").upper()
+        if not self.__sudah_dijawab and huruf in self.__tombol_opsi and self.__txt_esai is None:
+            self._kirim(huruf)
+
+    def _konfirmasi_keluar(self) -> None:
+        dijawab = len(self.__rekam_soal)
+        if self.__sesi is not None and self.__sesi.is_aktif and dijawab:
+            if not messagebox.askyesno(
+                "Keluar dari kuis?",
+                f"{dijawab} jawaban yang sudah dikirim tetap tersimpan. Keluar sekarang?",
+            ):
+                return
+        self.__on_selesai()
+
+    def destroy(self) -> None:
+        self._hentikan_timer()
+        self._lepas_tombol_keyboard()
+        super().destroy()

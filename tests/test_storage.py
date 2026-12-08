@@ -32,9 +32,9 @@ class TestStorageAndFileHandling(unittest.TestCase):
             repo = Repository(db_path)
 
             daftar_awal = isi_data_awal_jika_kosong(repo)
-            self.assertEqual(len(daftar_awal), 2)
+            self.assertEqual(len(daftar_awal), 4)
 
-            self.assertEqual(len(isi_data_awal_jika_kosong(repo)), 2)
+            self.assertEqual(len(isi_data_awal_jika_kosong(repo)), 4)
 
             deck_pbo = repo.muat_deck("deck-pbo")
             self.assertIsNotNone(deck_pbo)

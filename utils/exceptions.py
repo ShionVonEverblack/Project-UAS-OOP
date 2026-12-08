@@ -54,3 +54,19 @@ class DatabaseError(BagBugBagError):
         if detail:
             pesan = f"{pesan} Detail: {detail}"
         super().__init__(pesan)
+
+class DataPenggunaTidakValidError(BagBugBagError):
+    def __init__(self, alasan: str) -> None:
+        self.alasan = alasan
+        super().__init__(alasan)
+
+
+class AutentikasiGagalError(BagBugBagError):
+    def __init__(self) -> None:
+        super().__init__("Username atau password salah.")
+
+
+class UsernameSudahDipakaiError(BagBugBagError):
+    def __init__(self, username: str) -> None:
+        self.username = username
+        super().__init__(f"Username '{username}' sudah dipakai. Pilih username lain.")

@@ -1,2 +1,6 @@
-# untuk penilaian esai TF-IDF
+# penilaian esai TF-IDF
 scikit-learn>=1.5.0
+
+# tampilan GUI
+customtkinter>=5.2.0
+pillow>=10.0

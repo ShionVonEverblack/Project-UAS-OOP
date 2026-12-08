@@ -1,6 +1,6 @@
 # BagBugBag: Adaptive Learning Application
 
-Aplikasi desktop Python berbasis Pemrograman Berorientasi Objek (OOP) untuk membantu mahasiswa belajar secara terarah melalui penjadwalan adaptif **SuperMemo SM-2**, **Cram Mode**, penilaian jawaban esai singkat otomatis berbasis **Rubrik Kata Kunci + TF-IDF Cosine Similarity**, penyimpanan permanen **SQLite**, serta antarmuka grafis **Tkinter**.
+Aplikasi desktop Python berbasis Pemrograman Berorientasi Objek (OOP) untuk membantu mahasiswa belajar secara terarah melalui penjadwalan adaptif **SuperMemo SM-2**, **Cram Mode**, penilaian jawaban esai singkat otomatis berbasis **Rubrik Kata Kunci + TF-IDF Cosine Similarity**, penyimpanan permanen **SQLite**, serta antarmuka grafis **CustomTkinter** dengan akun pengguna per mahasiswa.
 
 ## Pembagian Modul Tim
 
@@ -16,10 +16,21 @@ Aplikasi desktop Python berbasis Pemrograman Berorientasi Objek (OOP) untuk memb
 - **Farell Edward Surya Muler (25032014039):** perbaikan `due_date` eksplisit pada `tests/test_scheduler.py`, `gui/tab_study.py` (`feat/gui-study`)
 - **Randika Aria Baskara (25032014075):** `gui/tab_deck.py` (`feat/gui-deck`)
 
+### Revisi setelah Checkpoint 2 (saran dosen)
+
+Berdasarkan masukan presentasi Checkpoint 2, GUI dirombak memakai CustomTkinter:
+
+- Halaman **masuk & daftar akun** (`HalamanMasuk`, `AuthService`, `Pengguna`). Password disimpan sebagai hash PBKDF2, dan tiap akun hanya melihat deck serta riwayat miliknya.
+- **Beranda** berisi ringkasan, ajakan mengulang kartu yang jatuh tempo, dan kartu **mata kuliah** dengan ikon (`HalamanBeranda`).
+- Halaman **mata kuliah** untuk memilih deck dan cara berlatih: Ulangan Terjadwal (SM-2), Latihan Acak, atau Persiapan Ujian (Cram), plus batas waktu per soal (`HalamanMataKuliah`, `OpsiLatihan`).
+- **Kuis** satu soal per layar dengan timer, skor, umpan balik benar/salah langsung, rekomendasi jadwal ulang, dan rekap akhir (`TabStudy`).
+
 ## Struktur Folder
 
 ```text
 BagBugBag/
+├── assets/
+│   └── icons/                  # Ikon Tabler (MIT), diwarnai ulang saat runtime
 ├── docs/
 │   └── uml_class_diagram.png   # Diagram kelas UML
 ├── grader/
@@ -28,14 +39,20 @@ BagBugBag/
 │   └── strategies.py           # KeywordGrader, TfidfGrader, CombinedGrader
 ├── gui/
 │   ├── __init__.py
-│   ├── app.py                  # BagBugBagApp (Main Window & ttk.Notebook)
-│   ├── tab_deck.py             # Tab Kelola Deck, Form Soal 3 Tipe & JSON I/O
-│   ├── tab_stats.py            # Tab Statistik, Kartu Tersulit, Ekspor & Pengingat
-│   └── tab_study.py            # Tab Sesi Belajar Interaktif (SM-2/Cram + Grader)
+│   ├── app.py                  # BagBugBagApp (jendela utama) & KerangkaUtama (sidebar + konten)
+│   ├── halaman_masuk.py        # Halaman masuk & daftar akun
+│   ├── halaman_beranda.py      # Beranda: ringkasan & kartu mata kuliah
+│   ├── halaman_mata_kuliah.py  # Pilih deck dan cara berlatih
+│   ├── opsi_latihan.py         # OpsiLatihan: mode, timer, penilai esai
+│   ├── tab_deck.py             # Kelola deck per mata kuliah, form soal 3 tipe & JSON I/O
+│   ├── tab_stats.py            # Statistik, kartu tersulit, ekspor & pengingat
+│   ├── tab_study.py            # Kuis: timer, skor, umpan balik langsung, rekap
+│   └── tema.py                 # Warna, font, ikon, dan komponen tampilan bersama
 ├── models/
 │   ├── __init__.py
 │   ├── dataclasses.py          # KataKunci, Rubrik, HasilJawaban, ReviewLog (frozen)
-│   ├── deck.py                 # Card, Deck
+│   ├── deck.py                 # Card, Deck (dengan mata_kuliah)
+│   ├── pengguna.py             # Pengguna (hash password PBKDF2)
 │   └── question.py             # Question, MultipleChoice, TrueFalse, ShortEssay, GraderProtocol
 ├── scheduler/
 │   ├── __init__.py
@@ -44,6 +61,7 @@ BagBugBag/
 ├── services/
 │   ├── __init__.py
 │   ├── analytics.py            # AnalyticsService
+│   ├── auth.py                 # AuthService (daftar, masuk, keluar)
 │   ├── notifier.py             # Notifier, ConsoleNotifier, WhatsAppNotifier, ReminderService
 │   └── study_session.py        # StudySession
 ├── storage/
@@ -53,6 +71,7 @@ BagBugBag/
 │   └── seed.py                 # Data deck contoh
 ├── tests/
 │   ├── __init__.py
+│   ├── test_auth.py
 │   ├── test_grader.py
 │   ├── test_models.py
 │   ├── test_scheduler.py
@@ -79,18 +98,19 @@ Diagram inti terbagi ke dalam empat package utama:
 - **scheduler**: `Scheduler` (abstract) diimplementasikan oleh `SM2Scheduler`, lalu `CramScheduler` diturunkan dari `SM2Scheduler`.
 - **services**: `StudySession` menghubungkan `Deck`, `Scheduler`, dan `Grader`, lalu menghasilkan `HasilJawaban` dan `ReviewLog` untuk setiap kartu yang dijawab.
 
-Seluruh logika inti tersebut terintegrasi dengan **storage** (`Repository` SQLite), **utils** (hierarki `BagBugBagError` & `file_handler`), serta lapisan **gui** (`BagBugBagApp` dengan tiga tab turunan `ttk.Frame`: `TabStudy`, `TabDeck`, dan `TabStats`).
+Seluruh logika inti tersebut terintegrasi dengan **storage** (`Repository` SQLite), **utils** (hierarki `BagBugBagError` & `file_handler`), serta lapisan **gui** (`BagBugBagApp` turunan `ctk.CTk`; halaman-halamannya turunan `ctk.CTkFrame`). Catatan: gambar UML di `docs/` belum memuat kelas baru hasil revisi (`Pengguna`, `AuthService`, `OpsiLatihan`, dan halaman GUI baru).
 
 ## Fitur Utama
 
-- **Sesi Belajar Adaptif (`TabStudy` & CLI):** Mendukung Pilihan Ganda, Benar/Salah, dan Esai Singkat dengan pilihan jadwal `SM-2 Standar` atau `Cram Mode` serta strategi penilai esai (`Combined`, `Keyword Only`, `TF-IDF Only`).
+- **Akun per Mahasiswa:** Daftar dan masuk dengan username & password. Akun baru langsung berisi contoh soal OOP, Kecerdasan Artifisial, dan Struktur Data.
+- **Kuis Adaptif (`TabStudy` & CLI):** Pilihan Ganda, Benar/Salah, dan Esai Singkat; mode Ulangan Terjadwal (SM-2), Latihan Acak, atau Persiapan Ujian (Cram); timer per soal; penilai esai Gabungan, Kata Kunci, atau TF-IDF.
 - **Kelola Deck & Bank Soal (`TabDeck`):** Manajemen Deck dan Kartu, form tambah soal dinamis sesuai tipe soal, rubrik kata kunci berbobot, serta impor/ekspor Deck dalam format `JSON`.
 - **Statistik, Ekspor & Pengingat (`TabStats`):** Ringkasan KPI global, akurasi per Deck, Top 5 kartu tersulit, ekspor riwayat ke `CSV` / ringkasan ke `JSON`, serta pengingat harian melalui `ReminderService` (`WhatsAppNotifier` dengan fallback otomatis ke `ConsoleNotifier`).
 
 ## Prasyarat & Instalasi
 
 - **Versi Python:** Disarankan **Python 3.12 atau 3.13** agar instalasi `scikit-learn` berjalan stabil
-- **GUI:** `tkinter` (bawaan instalasi standar Python di Windows/macOS; di Linux pasang `python3-tk`).
+- **GUI:** `tkinter` (bawaan Python di Windows/macOS; di Linux pasang `python3-tk`) + `customtkinter` dan `pillow` dari `requirements.txt`.
 
 ### Setup Lingkungan Kerja (Windows PowerShell)
 
@@ -111,15 +131,15 @@ python -c "import tkinter as tk; print('Tkinter OK:', tk.TkVersion)"
 ## Cara Menjalankan
 
 ```powershell
-# Menjalankan aplikasi GUI Tkinter (mode utama)
+# Menjalankan aplikasi GUI (mode utama, mulai dari halaman masuk)
 python main.py
 
-# Menjalankan aplikasi mode CLI (terminal interaktif)
+# Menjalankan aplikasi mode CLI (terminal interaktif, tanpa akun)
 python main.py --cli
 
 # Menjalankan simulasi otomatis end-to-end
 python demo_simulasi.py
 
-# Menjalankan seluruh unit test (24 skenario pengujian)
+# Menjalankan seluruh unit test (32 skenario pengujian)
 python -m unittest discover -s tests -v
 ```

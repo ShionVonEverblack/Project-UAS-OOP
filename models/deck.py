@@ -145,17 +145,22 @@ class Card:
 
 
 class Deck:
+    MATA_KULIAH_DEFAULT = "Umum"
+
     def __init__(
         self,
         nama: str,
         deskripsi: str = "",
         deck_id: str | None = None,
+        mata_kuliah: str = MATA_KULIAH_DEFAULT,
     ) -> None:
         if not isinstance(nama, str) or not nama.strip():
             raise ValueError("Nama deck tidak boleh kosong.")
         self.__deck_id = deck_id.strip() if deck_id else uuid4().hex[:8]
         self.__nama = nama.strip()
         self.__deskripsi = deskripsi.strip()
+        self.__mata_kuliah = self.MATA_KULIAH_DEFAULT
+        self.mata_kuliah = mata_kuliah
         self.__kartu: dict[str, Card] = {}
 
     @property
@@ -179,6 +184,22 @@ class Deck:
     @deskripsi.setter
     def deskripsi(self, nilai: str) -> None:
         self.__deskripsi = nilai.strip()
+
+    @property
+    def mata_kuliah(self) -> str:
+        return self.__mata_kuliah
+
+    @mata_kuliah.setter
+    def mata_kuliah(self, nilai: str) -> None:
+        teks = " ".join(nilai.split()) if isinstance(nilai, str) else ""
+        self.__mata_kuliah = teks or self.MATA_KULIAH_DEFAULT
+
+    def salin_dengan_id_baru(self) -> Deck:
+        """Salinan deck dengan ID deck & kartu baru dan statistik belajar direset."""
+        salinan = Deck(self.__nama, self.__deskripsi, mata_kuliah=self.__mata_kuliah)
+        for kartu in self.__kartu.values():
+            salinan.tambah_soal(kartu.question)
+        return salinan
 
     def tambah_soal(self, question: Question, card_id: str | None = None) -> Card:
         kartu = Card(question=question, card_id=card_id)
@@ -229,7 +250,10 @@ class Deck:
         return False
 
     def __repr__(self) -> str:
-        return f"Deck(deck_id={self.__deck_id!r}, nama={self.__nama!r}, jumlah={len(self)})"
+        return (
+            f"Deck(deck_id={self.__deck_id!r}, nama={self.__nama!r}, "
+            f"mata_kuliah={self.__mata_kuliah!r}, jumlah={len(self)})"
+        )
 
     def __str__(self) -> str:
         return f"Deck '{self.__nama}' ({len(self)} kartu)"

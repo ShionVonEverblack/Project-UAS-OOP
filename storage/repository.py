@@ -7,13 +7,19 @@ from contextlib import contextmanager
 from datetime import date, datetime
 from pathlib import Path
 
-from models import Card, Deck, Question, ReviewLog
-from utils.exceptions import DatabaseError
+from models import Card, Deck, Pengguna, Question, ReviewLog
+from utils.exceptions import DatabaseError, UsernameSudahDipakaiError
 
 
 class Repository:
-    def __init__(self, db_path: str | Path = "data/bagbugbag.db") -> None:
+    def __init__(
+        self,
+        db_path: str | Path = "data/bagbugbag.db",
+        user_id: str | None = None,
+    ) -> None:
         self.__db_path = Path(db_path)
+        # None = tanpa filter pemilik (mode CLI dan data bersama)
+        self.__user_id = user_id
         if self.__db_path.parent and str(self.__db_path.parent) != ".":
             self.__db_path.parent.mkdir(parents=True, exist_ok=True)
         self._inisialisasi_skema()
@@ -21,6 +27,21 @@ class Repository:
     @property
     def db_path(self) -> Path:
         return self.__db_path
+
+    @property
+    def user_id(self) -> str | None:
+        return self.__user_id
+
+    def untuk_pengguna(self, pengguna: Pengguna) -> Repository:
+        """Repository yang hanya melihat dan mengubah deck milik satu pengguna."""
+        if not isinstance(pengguna, Pengguna):
+            raise TypeError("Parameter pengguna harus bertipe Pengguna.")
+        return Repository(self.__db_path, user_id=pengguna.user_id)
+
+    def _filter_pemilik(self, kolom: str = "user_id") -> tuple[str, tuple[object, ...]]:
+        if self.__user_id is None:
+            return "1 = 1", ()
+        return f"{kolom} = ?", (self.__user_id,)
 
     @contextmanager
     def _koneksi(self) -> Iterator[sqlite3.Connection]:
@@ -47,8 +68,84 @@ class Repository:
                 skrip_sql = file.read()
             with self._koneksi() as conn:
                 conn.executescript(skrip_sql)
+                self._migrasi_skema_lama(conn)
         except OSError as err:
             raise DatabaseError("inisialisasi_skema", str(err)) from err
+
+    @staticmethod
+    def _migrasi_skema_lama(conn: sqlite3.Connection) -> None:
+        # database dari versi sebelum fitur akun belum punya kolom ini
+        kolom = {row["name"] for row in conn.execute("PRAGMA table_info(decks)")}
+        if "mata_kuliah" not in kolom:
+            conn.execute(
+                "ALTER TABLE decks ADD COLUMN mata_kuliah TEXT NOT NULL DEFAULT 'Umum'"
+            )
+        if "user_id" not in kolom:
+            conn.execute(
+                "ALTER TABLE decks ADD COLUMN user_id TEXT "
+                "REFERENCES users(user_id) ON DELETE CASCADE"
+            )
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_decks_user ON decks(user_id)")
+
+    def simpan_pengguna(self, pengguna: Pengguna) -> None:
+        if not isinstance(pengguna, Pengguna):
+            raise TypeError("Parameter pengguna harus bertipe Pengguna.")
+        if self.cari_pengguna(pengguna.username) is not None:
+            raise UsernameSudahDipakaiError(pengguna.username)
+        with self._koneksi() as conn:
+            conn.execute(
+                """
+                INSERT INTO users (
+                    user_id, username, nama_lengkap, password_hash, salt, dibuat_pada
+                )
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    pengguna.user_id,
+                    pengguna.username,
+                    pengguna.nama_lengkap,
+                    pengguna.password_hash,
+                    pengguna.salt,
+                    pengguna.dibuat_pada.isoformat(),
+                ),
+            )
+
+    def cari_pengguna(self, username: str) -> Pengguna | None:
+        with self._koneksi() as conn:
+            row = conn.execute(
+                "SELECT * FROM users WHERE username = ?",
+                (username.strip().lower(),),
+            ).fetchone()
+        if row is None:
+            return None
+        return Pengguna(
+            username=str(row["username"]),
+            nama_lengkap=str(row["nama_lengkap"]),
+            password_hash=str(row["password_hash"]),
+            salt=str(row["salt"]),
+            user_id=str(row["user_id"]),
+            dibuat_pada=datetime.fromisoformat(str(row["dibuat_pada"])),
+        )
+
+    def _pastikan_deck_boleh_diubah(self, conn: sqlite3.Connection, deck_id: str) -> None:
+        if self.__user_id is None:
+            return
+        row = conn.execute(
+            "SELECT user_id FROM decks WHERE deck_id = ?", (deck_id,)
+        ).fetchone()
+        if row is not None and row["user_id"] != self.__user_id:
+            raise DatabaseError("akses_deck", f"Deck '{deck_id}' milik pengguna lain.")
+
+    def _pastikan_kartu_boleh_diubah(self, conn: sqlite3.Connection, card_id: str) -> None:
+        if self.__user_id is None:
+            return
+        row = conn.execute(
+            "SELECT d.user_id FROM cards c JOIN decks d ON d.deck_id = c.deck_id "
+            "WHERE c.card_id = ?",
+            (card_id,),
+        ).fetchone()
+        if row is not None and row["user_id"] != self.__user_id:
+            raise DatabaseError("akses_kartu", f"Kartu '{card_id}' milik pengguna lain.")
 
     def simpan_deck(self, deck: Deck) -> None:
         if not isinstance(deck, Deck):
@@ -56,18 +153,27 @@ class Repository:
 
         try:
             with self._koneksi() as conn:
+                self._pastikan_deck_boleh_diubah(conn, deck.deck_id)
                 conn.execute(
                     """
-                    INSERT INTO decks (deck_id, nama, deskripsi)
-                    VALUES (?, ?, ?)
+                    INSERT INTO decks (deck_id, nama, deskripsi, mata_kuliah, user_id)
+                    VALUES (?, ?, ?, ?, ?)
                     ON CONFLICT(deck_id) DO UPDATE SET
                         nama = excluded.nama,
-                        deskripsi = excluded.deskripsi
+                        deskripsi = excluded.deskripsi,
+                        mata_kuliah = excluded.mata_kuliah
                     """,
-                    (deck.deck_id, deck.nama, deck.deskripsi),
+                    (
+                        deck.deck_id,
+                        deck.nama,
+                        deck.deskripsi,
+                        deck.mata_kuliah,
+                        self.__user_id,
+                    ),
                 )
 
                 for kartu in deck:
+                    self._pastikan_kartu_boleh_diubah(conn, kartu.card_id)
                     self._upsert_kartu_pada_koneksi(conn, deck.deck_id, kartu)
         except DatabaseError:
             raise
@@ -78,6 +184,8 @@ class Repository:
         if not isinstance(kartu, Card):
             raise TypeError("Parameter kartu harus bertipe Card.")
         with self._koneksi() as conn:
+            self._pastikan_deck_boleh_diubah(conn, deck_id)
+            self._pastikan_kartu_boleh_diubah(conn, kartu.card_id)
             self._upsert_kartu_pada_koneksi(conn, deck_id, kartu)
 
     @staticmethod
@@ -119,10 +227,12 @@ class Repository:
         )
 
     def muat_deck(self, deck_id: str) -> Deck | None:
+        filter_sql, filter_param = self._filter_pemilik()
         with self._koneksi() as conn:
             row_deck = conn.execute(
-                "SELECT deck_id, nama, deskripsi FROM decks WHERE deck_id = ?",
-                (deck_id,),
+                "SELECT deck_id, nama, deskripsi, mata_kuliah FROM decks "
+                f"WHERE deck_id = ? AND {filter_sql}",
+                (deck_id, *filter_param),
             ).fetchone()
             if row_deck is None:
                 return None
@@ -131,6 +241,7 @@ class Repository:
                 nama=str(row_deck["nama"]),
                 deskripsi=str(row_deck["deskripsi"]),
                 deck_id=str(row_deck["deck_id"]),
+                mata_kuliah=str(row_deck["mata_kuliah"]),
             )
             rows_card = conn.execute(
                 """
@@ -148,9 +259,11 @@ class Repository:
             return deck
 
     def muat_semua_deck(self) -> list[Deck]:
+        filter_sql, filter_param = self._filter_pemilik()
         with self._koneksi() as conn:
             rows = conn.execute(
-                "SELECT deck_id FROM decks ORDER BY rowid ASC"
+                f"SELECT deck_id FROM decks WHERE {filter_sql} ORDER BY rowid ASC",
+                filter_param,
             ).fetchall()
 
         hasil: list[Deck] = []
@@ -161,16 +274,33 @@ class Repository:
         return hasil
 
     def hapus_deck(self, deck_id: str) -> bool:
+        filter_sql, filter_param = self._filter_pemilik()
         with self._koneksi() as conn:
             cursor = conn.execute(
-                "DELETE FROM decks WHERE deck_id = ?", (deck_id,)
+                f"DELETE FROM decks WHERE deck_id = ? AND {filter_sql}",
+                (deck_id, *filter_param),
             )
             return cursor.rowcount > 0
 
     def hapus_kartu(self, card_id: str) -> bool:
+        filter_sql, filter_param = self._filter_pemilik()
         with self._koneksi() as conn:
-            cursor = conn.execute("DELETE FROM cards WHERE card_id = ?", (card_id,))
+            cursor = conn.execute(
+                "DELETE FROM cards WHERE card_id = ? AND deck_id IN "
+                f"(SELECT deck_id FROM decks WHERE {filter_sql})",
+                (card_id, *filter_param),
+            )
             return cursor.rowcount > 0
+
+    def daftar_mata_kuliah(self) -> list[str]:
+        filter_sql, filter_param = self._filter_pemilik()
+        with self._koneksi() as conn:
+            rows = conn.execute(
+                f"SELECT mata_kuliah FROM decks WHERE {filter_sql} "
+                "GROUP BY mata_kuliah ORDER BY MIN(rowid)",
+                filter_param,
+            ).fetchall()
+        return [str(row["mata_kuliah"]) for row in rows]
 
     def simpan_review_log(self, deck_id: str, log: ReviewLog) -> None:
         if not isinstance(log, ReviewLog):
@@ -210,6 +340,10 @@ class Repository:
         if card_id is not None:
             klausa.append("card_id = ?")
             params.append(card_id)
+
+        if self.__user_id is not None:
+            klausa.append("deck_id IN (SELECT deck_id FROM decks WHERE user_id = ?)")
+            params.append(self.__user_id)
 
         query = (
             "SELECT card_id, kualitas, skor, interval_baru, ease_factor_baru, waktu_review "
