@@ -23,9 +23,10 @@ class TabStats(ctk.CTkFrame):
         self.__repo = repository
         self.__analytics = AnalyticsService(repository)
         self.__console_notifier = ConsoleNotifier(cetak_ke_layar=False)
+        self.__wa_notifier = WhatsAppNotifier()
         self.__reminder = ReminderService(
             repository=repository,
-            notifier=WhatsAppNotifier(),
+            notifier=self.__wa_notifier,
             fallback_notifier=self.__console_notifier,
         )
 
@@ -111,19 +112,41 @@ class TabStats(ctk.CTkFrame):
         # tombol ekspor dan pengingat
         box_aksi = ctk.CTkFrame(self, fg_color="transparent")
         box_aksi.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(10, 0))
+        box_aksi.columnconfigure(0, weight=1)
 
-        tema.tombol(box_aksi, "Muat Ulang", self.refresh, "sekunder", width=110).pack(
+        bar_tombol = ctk.CTkFrame(box_aksi, fg_color="transparent")
+        bar_tombol.grid(row=0, column=0, sticky="ew")
+
+        tema.tombol(bar_tombol, "Muat Ulang", self.refresh, "sekunder", width=110).pack(
             side="left", padx=(0, 8)
         )
         tema.tombol(
-            box_aksi, "Ekspor Riwayat (CSV)", lambda: self._ekspor("csv"), "utama", width=170
+            bar_tombol, "Ekspor Riwayat (CSV)", lambda: self._ekspor("csv"), "utama", width=170
         ).pack(side="left", padx=(0, 8))
         tema.tombol(
-            box_aksi, "Ekspor Ringkasan (JSON)", lambda: self._ekspor("json"), "utama", width=190
+            bar_tombol, "Ekspor Ringkasan (JSON)", lambda: self._ekspor("json"), "utama", width=190
         ).pack(side="left", padx=(0, 8))
         tema.tombol(
-            box_aksi, "Cek & Kirim Pengingat Harian", self._cek_pengingat, "aksen", width=230
+            bar_tombol, "Cek & Kirim Pengingat Harian", self._cek_pengingat, "aksen", width=230
         ).pack(side="right")
+
+        if self.__wa_notifier.is_terkonfigurasi:
+            teks_kanal, warna_kanal, latar_kanal, ikon_kanal = (
+                "Kanal: WhatsApp API aktif",
+                tema.HIJAU,
+                tema.HIJAU_MUDA,
+                "check",
+            )
+        else:
+            teks_kanal, warna_kanal, latar_kanal, ikon_kanal = (
+                "Kanal: Console Fallback (WA API belum diset)",
+                "#B7791F",
+                tema.EMAS_MUDA,
+                "bell",
+            )
+        tema.lencana(box_aksi, teks_kanal, warna_kanal, latar_kanal, ikon_kanal).grid(
+            row=1, column=0, sticky="e", pady=(6, 0)
+        )
 
     def refresh(self) -> None:
         rekap = self.__analytics.ringkasan_performa()

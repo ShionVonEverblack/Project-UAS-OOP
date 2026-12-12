@@ -226,6 +226,12 @@ class TabStudy(ctk.CTkFrame):
                 )
                 btn.grid(row=0, column=kolom, sticky="ew", padx=(0 if kolom == 0 else 6, 6 if kolom == 0 else 0))
                 self.__tombol_opsi[teks] = btn
+            tema.label(
+                self.__area_jawab,
+                "Klik jawaban atau tekan huruf B (Benar) / S (Salah) di keyboard.",
+                True,
+                font=tema.font(12),
+            ).pack(anchor="w", pady=(6, 0))
         elif isinstance(soal, ShortEssay):
             self.__txt_esai = ctk.CTkTextbox(
                 self.__area_jawab, height=140, wrap="word", corner_radius=12, border_width=2,
@@ -359,7 +365,15 @@ class TabStudy(ctk.CTkFrame):
             width=200,
             height=44,
         ).pack(anchor="e", pady=(14, 0))
-        self.after(50, lambda: self.__badan._parent_canvas.yview_moveto(1.0))
+        self.after(50, self._gulir_ke_bawah)
+
+    def _gulir_ke_bawah(self) -> None:
+        canvas = getattr(self.__badan, "_parent_canvas", None)
+        if canvas is not None:
+            try:
+                canvas.yview_moveto(1.0)
+            except tk.TclError:
+                pass
 
     def _tampilkan_peringatan(self, pesan: str) -> None:
         for widget in self.__area_umpan.winfo_children():
@@ -520,9 +534,13 @@ class TabStudy(ctk.CTkFrame):
             self._tampilkan_soal()
 
     def _tekan_huruf(self, event: tk.Event) -> None:
+        if self.__sudah_dijawab or self.__txt_esai is not None:
+            return
         huruf = (event.char or "").upper()
-        if not self.__sudah_dijawab and huruf in self.__tombol_opsi and self.__txt_esai is None:
+        if huruf in self.__tombol_opsi:
             self._kirim(huruf)
+        elif "Benar" in self.__tombol_opsi and "Salah" in self.__tombol_opsi and huruf in ("B", "S"):
+            self._kirim("Benar" if huruf == "B" else "Salah")
 
     def _konfirmasi_keluar(self) -> None:
         dijawab = len(self.__rekam_soal)

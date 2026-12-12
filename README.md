@@ -12,7 +12,7 @@ Aplikasi desktop Python untuk berlatih soal dengan **jadwal ulang adaptif (SM-2)
 ![Penilai](https://img.shields.io/badge/Penilai%20esai-Rubrik%20%2B%20TF--IDF-E2C16B)
 ![Tests](https://img.shields.io/badge/tests-32%20lulus-2EA043)
 
-[Fitur](#-fitur-utama) · [Mulai Cepat](#-mulai-cepat) · [**Panduan Penggunaan**](#-panduan-penggunaan) · [Tanya Jawab](#-tanya-jawab--pemecahan-masalah) · [Untuk Pengembang](#-untuk-pengembang)
+[Fitur](#-fitur-utama) · [Mulai Cepat](#-mulai-cepat) · [**Panduan Penggunaan**](#-panduan-penggunaan) · [Tanya Jawab](#-tanya-jawab--pemecahan-masalah) · [Untuk Pengembang](#-untuk-pengembang) · [Dokumentasi AI](#-dokumentasi-penggunaan-ai)
 
 </div>
 
@@ -354,16 +354,14 @@ BagBugBag/
 
 ![UML Class Diagram BagBugBag](docs/uml_class_diagram.png)
 
-Diagram inti terbagi ke dalam empat package utama:
+Arsitektur aplikasi terbagi ke dalam tujuh package utama:
 
-- **models**: `Question` (abstract) diturunkan menjadi `MultipleChoice`, `TrueFalse`, dan `ShortEssay`. `ShortEssay` memiliki `Rubrik` yang berisi kumpulan `KataKunci`. `Card` membungkus satu `Question`, dan `Deck` menyimpan kumpulan `Card`.
-- **grader**: `Grader` (abstract) diimplementasikan oleh `KeywordGrader`, `TfidfGrader`, dan `CombinedGrader`. `CombinedGrader` memakai `KeywordGrader` dan `TfidfGrader` sekaligus. Semua grader memenuhi kontrak `GraderProtocol` yang dipakai `ShortEssay`.
+- **models**: `Question` (abstract) diturunkan menjadi `MultipleChoice`, `TrueFalse`, dan `ShortEssay`. `ShortEssay` memiliki `Rubrik` berisi kumpulan `KataKunci`. `Card` membungkus satu `Question` beserta state SM-2, `Deck` menyimpan kumpulan `Card` berdasarkan `mata_kuliah`, serta `Pengguna` mengelola kredensial akun (hash PBKDF2) bersama DTO `HasilJawaban` dan `ReviewLog`.
+- **grader**: `Grader` (abstract) diimplementasikan oleh `KeywordGrader`, `TfidfGrader`, dan `CombinedGrader` (kombinasi keduanya), serta memenuhi kontrak `GraderProtocol` yang dipakai `ShortEssay`.
 - **scheduler**: `Scheduler` (abstract) diimplementasikan oleh `SM2Scheduler`, lalu `CramScheduler` diturunkan dari `SM2Scheduler`.
-- **services**: `StudySession` menghubungkan `Deck`, `Scheduler`, dan `Grader`, lalu menghasilkan `HasilJawaban` dan `ReviewLog` untuk setiap kartu yang dijawab.
-
-Seluruh logika inti tersebut terintegrasi dengan **storage** (`Repository` SQLite), **utils** (hierarki `BagBugBagError` & `file_handler`), serta lapisan **gui** (`BagBugBagApp` turunan `ctk.CTk`; halaman-halamannya turunan `ctk.CTkFrame`).
-
-> Catatan: gambar UML di `docs/` belum memuat kelas baru hasil revisi (`Pengguna`, `AuthService`, `OpsiLatihan`, dan halaman GUI baru).
+- **services**: `AuthService` mengelola pendaftaran, masuk, dan isolasi data akun; `StudySession` menghubungkan `Deck`, `Scheduler`, dan `Grader`; `AnalyticsService` menghitung performa belajar; dan `ReminderService` mengirimkan pengingat lewat `Notifier` (`WhatsAppNotifier` / `ConsoleNotifier`).
+- **storage & utils**: `Repository` menangani persistensi SQLite per pengguna, sementara `utils` menyediakan hierarki exception `BagBugBagError` (10 subclass domain) dan `file_handler` untuk ekspor/impor JSON, CSV, serta log aktivitas.
+- **gui**: `BagBugBagApp` (`ctk.CTk`) dan `KerangkaUtama` mengatur autentikasi (`HalamanMasuk`) serta alur belajar adaptif (`HalamanBeranda`, `HalamanMataKuliah`, `OpsiLatihan`, `TabStudy`, `TabDeck`, `TabStats`, dan `PilihanSegmen`).
 
 ---
 
@@ -383,6 +381,21 @@ Berdasarkan masukan presentasi Checkpoint 2, GUI dirombak memakai CustomTkinter:
 - **Beranda** berisi ringkasan, ajakan mengulang kartu yang jatuh tempo, dan kartu **mata kuliah** dengan ikon (`HalamanBeranda`).
 - Halaman **mata kuliah** untuk memilih deck dan cara berlatih: Ulangan Terjadwal (SM-2), Latihan Acak, atau Persiapan Ujian (Cram), plus batas waktu per soal (`HalamanMataKuliah`, `OpsiLatihan`).
 - **Kuis** satu soal per layar dengan timer, skor, umpan balik benar/salah langsung, rekomendasi jadwal ulang, dan rekap akhir (`TabStudy`).
+
+---
+
+## 🤖 Dokumentasi Penggunaan AI
+
+Kelompok kami menggunakan AI sebagai alat bantu selama pengerjaan project, sesuai ketentuan penggunaan AI pada panduan. Rincian tools dan bagian yang dibantu adalah sebagai berikut.
+
+| No | Tools AI | Bagian project yang dibantu | Bentuk bantuan |
+| :---: | :--- | :--- | :--- |
+| 1 | **Gemini** | Brainstorming ide dan fitur aplikasi | Menjajaki ide awal dan alternatif fitur sebelum ide dipilih dan diajukan. |
+| | | Rancangan struktur folder dan package | Merancang struktur folder project. |
+| | | Penanganan error pada kode | Membantu menelusuri penyebab error dan mengusulkan perbaikan saat pengembangan. |
+| 2 | **Claude** | Dokumentasi sejak awal project | Membantu menyusun dokumentasi proses pengembangan. |
+| | | Proposal dan laporan | Membantu merevisi proposal ide dan laporan kemajuan yang sudah dibuat oleh anggota sebelumnya. |
+| | | Audit laporan | Memeriksa kesesuaian laporan dengan panduan dan dengan kode di repository. |
 
 ---
 

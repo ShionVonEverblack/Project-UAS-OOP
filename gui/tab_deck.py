@@ -111,6 +111,7 @@ class TabDeck(ctk.CTkFrame):
             tinggi=5,
         )
         wadah_kartu.grid(row=1, column=0, sticky="nsew", padx=10)
+        self.__tree_kartu.bind("<Double-1>", self._lihat_detail_kartu)
 
         bar_kartu = ctk.CTkFrame(box_kartu, fg_color="transparent")
         bar_kartu.grid(row=2, column=0, sticky="ew", padx=14, pady=8)
@@ -119,6 +120,9 @@ class TabDeck(ctk.CTkFrame):
         tema.tombol(
             bar_kartu, "Hapus Kartu Terpilih", self._hapus_kartu, "bahaya", width=170
         ).pack(side="right")
+        tema.tombol(
+            bar_kartu, "Lihat Detail", self._lihat_detail_kartu, "sekunder", width=120
+        ).pack(side="right", padx=(0, 8))
 
         # form tambah soal baru
         box_form = tema.kartu(frame_kanan)
@@ -295,6 +299,132 @@ class TabDeck(ctk.CTkFrame):
         for item in self.__tree_kartu.get_children():
             self.__tree_kartu.delete(item)
         self.__lbl_info_deck.configure(text="Belum ada deck yang dipilih.")
+
+    def _lihat_detail_kartu(self, event: tk.Event | None = None) -> None:
+        if event is not None and not self.__tree_kartu.identify_row(event.y):
+            return
+        pilihan = self.__tree_kartu.selection()
+        if self.__deck_aktif is None or not pilihan:
+            if event is None:
+                messagebox.showwarning("Peringatan", "Pilih kartu yang ingin dilihat detailnya.")
+            return
+
+        card_id = pilihan[0]
+        try:
+            kartu = self.__deck_aktif.ambil_kartu(card_id)
+        except BagBugBagError as err:
+            messagebox.showerror("Kartu Tidak Ditemukan", str(err))
+            return
+
+        soal = kartu.question
+        nama_tipe = {
+            "multiple_choice": "Pilihan Ganda",
+            "true_false": "Benar / Salah",
+            "short_essay": "Esai Singkat",
+        }
+
+        dialog = ctk.CTkToplevel(self)
+        dialog.title(f"Detail Kartu — {kartu.card_id}")
+        dialog.geometry("560x480")
+        dialog.minsize(480, 380)
+        dialog.configure(fg_color=tema.LATAR)
+        dialog.transient(self.winfo_toplevel())
+        dialog.after(150, dialog.grab_set)
+
+        dialog.columnconfigure(0, weight=1)
+        dialog.rowconfigure(0, weight=1)
+
+        badan = ctk.CTkScrollableFrame(dialog, fg_color="transparent")
+        badan.grid(row=0, column=0, sticky="nsew", padx=16, pady=(14, 8))
+        badan.columnconfigure(0, weight=1)
+
+        lencana = ctk.CTkFrame(badan, fg_color="transparent")
+        lencana.pack(fill="x", pady=(0, 10))
+        tema.lencana(lencana, nama_tipe.get(soal.tipe(), soal.tipe()), tema.NAVY, tema.NAVY_MUDA).pack(
+            side="left"
+        )
+        tema.lencana(lencana, soal.topik, "#7C3AED", "#F1EAFE").pack(side="left", padx=6)
+        tema.lencana(
+            lencana,
+            f"Kesulitan {soal.tingkat_kesulitan}/5",
+            "#B7791F",
+            tema.EMAS_MUDA,
+        ).pack(side="left")
+
+        box_info = tema.kartu(badan)
+        box_info.pack(fill="x", pady=(0, 10))
+        info_status = (
+            f"ID: {kartu.card_id}  ·  EF: {kartu.ease_factor:.2f}  ·  "
+            f"Interval: {kartu.interval} hari  ·  Repetisi: {kartu.repetitions}\n"
+            f"Jatuh Tempo: {kartu.due_date.isoformat()}  ·  "
+            f"Salah: {kartu.total_salah}/{kartu.total_reviews} review"
+        )
+        tema.label(box_info, info_status, True, font=tema.font(12), justify="left").pack(
+            anchor="w", padx=14, pady=10
+        )
+
+        box_soal = tema.kartu(badan)
+        box_soal.pack(fill="x", pady=(0, 10))
+        tema.judul_kartu(box_soal, "Pertanyaan").pack(anchor="w", padx=14, pady=(12, 4))
+        tema.label(
+            box_soal, soal.teks, font=tema.font(14, True), justify="left", wraplength=480
+        ).pack(anchor="w", padx=14, pady=(0, 12))
+
+        box_kunci = tema.kartu(badan)
+        box_kunci.pack(fill="x")
+        if isinstance(soal, MultipleChoice):
+            tema.judul_kartu(box_kunci, "Opsi & Kunci Jawaban").pack(anchor="w", padx=14, pady=(12, 6))
+            for label, isi in soal.opsi.items():
+                adalah_kunci = label == soal.kunci_jawaban
+                teks_opsi = f"{label}. {isi}" + ("  [Kunci Benar]" if adalah_kunci else "")
+                ctk.CTkLabel(
+                    box_kunci,
+                    text=teks_opsi,
+                    font=tema.font(13, adalah_kunci),
+                    text_color=tema.HIJAU if adalah_kunci else tema.TEKS,
+                    anchor="w",
+                    justify="left",
+                    wraplength=480,
+                ).pack(anchor="w", padx=14, pady=2)
+            ctk.CTkFrame(box_kunci, fg_color="transparent", height=8).pack()
+        elif isinstance(soal, TrueFalse):
+            tema.judul_kartu(box_kunci, "Kunci Jawaban").pack(anchor="w", padx=14, pady=(12, 6))
+            teks_kunci = "Benar (True)" if soal.kunci_jawaban else "Salah (False)"
+            ctk.CTkLabel(
+                box_kunci,
+                text=f"Kunci Jawaban: {teks_kunci}",
+                font=tema.font(13, True),
+                text_color=tema.HIJAU,
+                anchor="w",
+            ).pack(anchor="w", padx=14, pady=(0, 12))
+        elif isinstance(soal, ShortEssay):
+            tema.judul_kartu(box_kunci, "Rubrik Penilaian").pack(anchor="w", padx=14, pady=(12, 6))
+            tema.label(box_kunci, "Jawaban Acuan:", font=tema.font(12, True)).pack(
+                anchor="w", padx=14
+            )
+            tema.label(
+                box_kunci,
+                soal.rubrik.jawaban_acuan,
+                font=tema.font(13),
+                justify="left",
+                wraplength=480,
+            ).pack(anchor="w", padx=14, pady=(2, 8))
+            tema.label(box_kunci, "Kata Kunci:", font=tema.font(12, True)).pack(
+                anchor="w", padx=14
+            )
+            for item in soal.rubrik.kata_kunci:
+                tema.label(
+                    box_kunci,
+                    f"• {item.kata} — bobot {item.bobot:g}",
+                    font=tema.font(13),
+                    justify="left",
+                    wraplength=470,
+                ).pack(anchor="w", padx=20, pady=1)
+            ctk.CTkFrame(box_kunci, fg_color="transparent", height=8).pack()
+
+        bawah = ctk.CTkFrame(dialog, fg_color="transparent")
+        bawah.grid(row=1, column=0, sticky="ew", padx=16, pady=(0, 14))
+        tema.tombol(bawah, "Tutup", dialog.destroy, "utama", width=100).pack(side="right")
 
     def buka_dialog_deck(self) -> None:
         dialog = ctk.CTkToplevel(self)
